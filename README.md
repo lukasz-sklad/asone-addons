@@ -45,9 +45,15 @@ w Flatpak Brave/Chrome, natywnym Chrome/Chromium, Windows i macOS.
 - **Galeria strony (popup pod ikoną rozszerzenia):** zbiera obrazy z aktywnej karty z użyciem sesji
   i ciasteczek przeglądarki (działa także w hurtowniach za logowaniem), pozwala odhaczyć miniatury
   i wysłać wybrane zdjęcia razem z nazwą jednym kliknięciem.
+- **Automatyczny wybór największej wersji obrazu:** przed wysłaniem do AsOne dodatek sprawdza także
+  warianty o wyższej rozdzielczości (m.in. usuwa parametry typu `?w=1530&h=1530`, rozpakowuje
+  `/cache/` Magento, `/s720/` Allegro, `/_next/image`, `/cdn-cgi/image`, transformacje Cloudinary,
+  przyrostki WordPress/Shopify/PrestaShop), mierzy rzeczywiste wymiary pobrań i przesyła wyłącznie
+  największy poprawny wariant każdego zdjęcia.
 
-## Testy mostka
+## Testy
 
 ```bash
 python3 -m unittest discover -s bridge -v
+node --test tests/test_image_variants.js
 ```
