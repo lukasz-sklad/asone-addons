@@ -109,7 +109,7 @@ async function init() {
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId: currentTabId },
-      files: ["content.js"],
+      files: ["image_variants.js", "content.js"],
     });
     const data = results?.[0]?.result;
     if (data) {
@@ -223,28 +223,41 @@ async function requestCrossOriginPermissions(urls) {
 }
 
 sendSelectedBtn.addEventListener("click", async () => {
-  const urls = visibleImages()
-    .map((v) => v.url)
-    .filter((u) => selectedUrls.has(u));
-  if (urls.length === 0) {
+  const selectedItems = visibleImages().filter((v) => selectedUrls.has(v.url));
+  if (selectedItems.length === 0) {
     return;
   }
-  if (urls.length > MAX_IMAGES) {
+  if (selectedItems.length > MAX_IMAGES) {
     setStatus(`Można wysłać maksymalnie ${MAX_IMAGES} obrazów naraz.`, "err");
     return;
   }
   sendSelectedBtn.disabled = true;
-  await requestCrossOriginPermissions(urls);
-  setStatus(`Pobieram i wysyłam (${urls.length}) do AsOne…`);
+
+  const permissionUrls = [];
+  for (const item of selectedItems) {
+    permissionUrls.push(item.url);
+    if (globalThis.AsOneImageVariants) {
+      permissionUrls.push(
+        ...globalThis.AsOneImageVariants.buildCandidateUrls(item.url, item.variants || [])
+      );
+    }
+  }
+  await requestCrossOriginPermissions(permissionUrls);
+
+  setStatus(`Szukam największych wersji i wysyłam (${selectedItems.length}) do AsOne…`);
   const res = await chrome.runtime.sendMessage({
     type: "sendToAsOne",
     tabId: currentTabId,
     tabUrl: currentTabUrl,
     name: nameInput.value.trim(),
-    urls,
+    items: selectedItems.map((v) => ({
+      url: v.url,
+      variants: Array.isArray(v.variants) ? v.variants : [],
+    })),
   });
   if (res?.ok) {
-    setStatus(`Otworzono w AsOne: ${res.count} zdj.`, "ok");
+    const suffix = res.upgradedCount > 0 ? " (wybrano większe wersje)" : "";
+    setStatus(`Otworzono w AsOne: ${res.count} zdj.${suffix}`, "ok");
   } else {
     setStatus(res?.error || "Nie udało się wysłać obrazów.", "err");
     if (res?.missingToken) {

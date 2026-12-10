@@ -1,4 +1,6 @@
 (() => {
+  const variantsHelper = globalThis.AsOneImageVariants || null;
+
   function normalize(text) {
     return String(text || "").replace(/\s+/g, " ").trim();
   }
@@ -93,11 +95,30 @@
     const url = resolveUrl(rawUrl);
     if (!url) return;
     if (/\.svg(?:[?#]|$)/i.test(url)) return;
-    const prev = byUrl.get(url);
+    const key = variantsHelper ? variantsHelper.canonicalImageKey(url) : url;
+    const prev = byUrl.get(key);
     const w = Number(width) || 0;
     const h = Number(height) || 0;
-    if (!prev || w * h > prev.width * prev.height) {
-      byUrl.set(url, { url, width: w, height: h, source });
+    if (!prev) {
+      byUrl.set(key, { url, width: w, height: h, source, variants: [url] });
+      return;
+    }
+    if (!prev.variants.includes(url)) {
+      prev.variants.push(url);
+    }
+    const prevArea = prev.width * prev.height;
+    const nextArea = w * h;
+    const cleanerSameZero =
+      nextArea === 0 &&
+      prevArea === 0 &&
+      variantsHelper &&
+      variantsHelper.hasResizeQueryParams(prev.url) &&
+      !variantsHelper.hasResizeQueryParams(url);
+    if (nextArea > prevArea || cleanerSameZero) {
+      prev.url = url;
+      prev.width = w;
+      prev.height = h;
+      prev.source = source;
     }
   }
 

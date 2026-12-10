@@ -39,9 +39,12 @@ jobs:
           if [ -f chrome-asone/manifest.json ]; then
             python3 -m json.tool chrome-asone/manifest.json >/dev/null
           fi
-      - name: Składnia JS rozszerzenia
+      - name: Składnia JS rozszerzenia i testów
         run: |
           shopt -s nullglob
-          for f in chrome-asone/*.js; do
+          for f in chrome-asone/*.js tests/*.js; do
             node --check "$f"
           done
+      - name: Testy wariantów obrazów i parserów wymiarów (Node)
+        run: |
+          node --test tests/test_image_variants.js

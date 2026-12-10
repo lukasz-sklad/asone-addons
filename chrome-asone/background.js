@@ -1,7 +1,12 @@
+importScripts("image_variants.js");
+
 const DEFAULT_BRIDGE_URL = "http://127.0.0.1:47321";
 const MENU_NAME = "asone-send-name";
 const MENU_IMAGE = "asone-send-image";
 const MAX_IMAGES = 100;
+const MAX_CANDIDATE_BYTES = 64 * 1024 * 1024;
+const FETCH_TIMEOUT_MS = 12000;
+const BATCH_CONCURRENCY = 3;
 
 function normalizeName(text) {
   return String(text || "").replace(/\s+/g, " ").trim();
@@ -115,19 +120,25 @@ function originPatternForUrl(rawUrl) {
   return null;
 }
 
-async function ensureOptionalOriginPermission(imageUrl, tabUrl) {
-  const targetOrigin = originPatternForUrl(imageUrl);
-  if (!targetOrigin) {
-    return;
-  }
+async function ensureOptionalOriginPermissions(urls, tabUrl) {
+  const list = Array.isArray(urls) ? urls : [urls];
   const pageOrigin = originPatternForUrl(tabUrl);
-  if (targetOrigin === pageOrigin) {
+  const origins = [];
+  const seen = new Set();
+  for (const rawUrl of list) {
+    const targetOrigin = originPatternForUrl(rawUrl);
+    if (targetOrigin && targetOrigin !== pageOrigin && !seen.has(targetOrigin)) {
+      seen.add(targetOrigin);
+      origins.push(targetOrigin);
+    }
+  }
+  if (origins.length === 0 || !chrome.permissions) {
     return;
   }
   try {
-    const already = await chrome.permissions.contains({ origins: [targetOrigin] });
+    const already = await chrome.permissions.contains({ origins });
     if (!already) {
-      await chrome.permissions.request({ origins: [targetOrigin] });
+      await chrome.permissions.request({ origins });
     }
   } catch {
     // brak zgody lub kontekstu — zostanie próba z karty lub CORS
@@ -202,59 +213,244 @@ function arrayBufferToBase64(buffer) {
   return btoa(binary);
 }
 
-async function downloadImageViaTabOrWorker(tabId, imageUrl, index) {
-  if (String(imageUrl).startsWith("data:")) {
-    return {
-      filename: filenameFromUrl(imageUrl, index),
-      data_base64: imageUrl,
-    };
+function base64ToUint8Array(base64) {
+  const commaIdx = base64.indexOf(",");
+  const clean = commaIdx >= 0 && base64.slice(0, commaIdx).includes(";base64")
+    ? base64.slice(commaIdx + 1)
+    : base64;
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
   }
+  return bytes;
+}
 
-  if (tabId && tabId >= 0) {
+const FORMAT_TO_MIME = {
+  png: "image/png",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  avif: "image/avif",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  tiff: "image/tiff",
+};
+
+async function measureWithImageBitmap(bytes, format) {
+  if (typeof createImageBitmap !== "function") {
+    return { width: 0, height: 0 };
+  }
+  let bitmap = null;
+  try {
+    const mime = FORMAT_TO_MIME[format] || "application/octet-stream";
+    bitmap = await createImageBitmap(new Blob([bytes], { type: mime }));
+    return {
+      width: Number(bitmap.width) || 0,
+      height: Number(bitmap.height) || 0,
+    };
+  } catch {
+    return { width: 0, height: 0 };
+  } finally {
+    if (bitmap && typeof bitmap.close === "function") {
+      bitmap.close();
+    }
+  }
+}
+
+async function fetchUrlInWorker(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const resp = await fetch(url, { credentials: "include", signal: controller.signal });
+    if (!resp.ok) {
+      return null;
+    }
+    const contentType = (resp.headers.get("content-type") || "").toLowerCase();
+    if (contentType.startsWith("text/")) {
+      return null;
+    }
+    const declaredLen = Number(resp.headers.get("content-length") || 0);
+    if (declaredLen > MAX_CANDIDATE_BYTES) {
+      return null;
+    }
+    const buf = await resp.arrayBuffer();
+    if (buf.byteLength === 0 || buf.byteLength > MAX_CANDIDATE_BYTES) {
+      return null;
+    }
+    const bytes = new Uint8Array(buf);
+    const info = globalThis.AsOneImageVariants.parseImageInfo(bytes);
+    if (!info) {
+      return null;
+    }
+    return { bytes, info };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchCandidatesViaTabOrWorker(tabId, candidateUrls) {
+  const tabResults = new Map();
+  if (tabId && tabId >= 0 && candidateUrls.length > 0) {
     try {
       const injected = await chrome.scripting.executeScript({
         target: { tabId },
-        func: async (url) => {
-          try {
-            const resp = await fetch(url, { credentials: "include" });
-            if (!resp.ok) {
-              return { ok: false, error: `HTTP ${resp.status}` };
-            }
-            const buf = await resp.arrayBuffer();
+        func: async (urls, maxBytes, timeoutMs) => {
+          const toBase64 = (buf) => {
             const bytes = new Uint8Array(buf);
             const chunk = 0x8000;
             let binary = "";
             for (let i = 0; i < bytes.length; i += chunk) {
               binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
             }
-            return { ok: true, data_base64: btoa(binary) };
-          } catch (err) {
-            return { ok: false, error: String(err) };
-          }
+            return btoa(binary);
+          };
+
+          return Promise.all(
+            urls.map(async (url) => {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), timeoutMs);
+              try {
+                const resp = await fetch(url, { credentials: "include", signal: controller.signal });
+                if (!resp.ok) {
+                  return { url, ok: false };
+                }
+                const ct = (resp.headers.get("content-type") || "").toLowerCase();
+                if (ct.startsWith("text/")) {
+                  return { url, ok: false };
+                }
+                const declaredLen = Number(resp.headers.get("content-length") || 0);
+                if (declaredLen > maxBytes) {
+                  return { url, ok: false };
+                }
+                const buf = await resp.arrayBuffer();
+                if (buf.byteLength === 0 || buf.byteLength > maxBytes) {
+                  return { url, ok: false };
+                }
+                return { url, ok: true, data_base64: toBase64(buf) };
+              } catch {
+                return { url, ok: false };
+              } finally {
+                clearTimeout(timer);
+              }
+            })
+          );
         },
-        args: [imageUrl],
+        args: [candidateUrls, MAX_CANDIDATE_BYTES, FETCH_TIMEOUT_MS],
       });
-      const res = injected?.[0]?.result;
-      if (res?.ok && res.data_base64) {
-        return {
-          filename: filenameFromUrl(imageUrl, index),
-          data_base64: res.data_base64,
-        };
+      const rows = injected?.[0]?.result;
+      if (Array.isArray(rows)) {
+        for (const row of rows) {
+          if (row?.url && row.ok && row.data_base64) {
+            tabResults.set(row.url, row.data_base64);
+          }
+        }
       }
     } catch {
       // Fallback poniżej dla worker-a (np. gdy kadr/CSP blokuje wykonanie)
     }
   }
 
-  const resp = await fetch(imageUrl, { credentials: "include" });
-  if (!resp.ok) {
-    throw new Error(`Nie udało się pobrać obrazu (${resp.status}): ${imageUrl}`);
+  const measured = await Promise.all(
+    candidateUrls.map(async (url, priority) => {
+      const fromTabBase64 = tabResults.get(url);
+      if (fromTabBase64) {
+        try {
+          const bytes = base64ToUint8Array(fromTabBase64);
+          if (bytes.length > 0 && bytes.length <= MAX_CANDIDATE_BYTES) {
+            let info = globalThis.AsOneImageVariants.parseImageInfo(bytes);
+            if (info) {
+              if (info.width === 0 || info.height === 0) {
+                const fallbackDims = await measureWithImageBitmap(bytes, info.format);
+                info = { ...info, ...fallbackDims };
+              }
+              return {
+                url,
+                width: info.width,
+                height: info.height,
+                byteLength: bytes.length,
+                priority,
+                data_base64: fromTabBase64,
+              };
+            }
+          }
+        } catch {
+          // Próbujemy poniżej z worker-a
+        }
+      }
+
+      const workerRes = await fetchUrlInWorker(url);
+      if (!workerRes) {
+        return null;
+      }
+      const { bytes } = workerRes;
+      let { info } = workerRes;
+      if (info.width === 0 || info.height === 0) {
+        const fallbackDims = await measureWithImageBitmap(bytes, info.format);
+        info = { ...info, ...fallbackDims };
+      }
+      return {
+        url,
+        width: info.width,
+        height: info.height,
+        byteLength: bytes.length,
+        priority,
+        data_base64: arrayBufferToBase64(bytes.buffer),
+      };
+    })
+  );
+
+  return measured.filter(Boolean);
+}
+
+async function downloadBestImageVariant(tabId, imageUrl, extraVariants, index) {
+  if (String(imageUrl).startsWith("data:")) {
+    return {
+      filename: filenameFromUrl(imageUrl, index),
+      data_base64: imageUrl,
+      chosenUrl: imageUrl,
+      width: 0,
+      height: 0,
+      upgraded: false,
+    };
   }
-  const buf = await resp.arrayBuffer();
+
+  const helper = globalThis.AsOneImageVariants;
+  const candidateUrls = helper
+    ? helper.buildCandidateUrls(imageUrl, extraVariants)
+    : [imageUrl];
+
+  const validCandidates = await fetchCandidatesViaTabOrWorker(tabId, candidateUrls);
+  const winner = helper ? helper.pickBestCandidate(validCandidates) : validCandidates[0];
+  if (!winner) {
+    throw new Error(`Nie udało się pobrać obrazu: ${imageUrl}`);
+  }
+
   return {
-    filename: filenameFromUrl(imageUrl, index),
-    data_base64: arrayBufferToBase64(buf),
+    filename: filenameFromUrl(winner.url, index),
+    data_base64: winner.data_base64,
+    chosenUrl: winner.url,
+    width: winner.width,
+    height: winner.height,
+    upgraded: winner.url !== imageUrl,
   };
+}
+
+async function mapWithConcurrency(items, concurrency, fn) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(concurrency, items.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIndex < items.length) {
+        const idx = nextIndex;
+        nextIndex += 1;
+        results[idx] = await fn(items[idx], idx);
+      }
+    })
+  );
+  return results;
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -280,13 +476,17 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
   if (info.menuItemId === MENU_IMAGE && info.srcUrl) {
     try {
-      await ensureOptionalOriginPermission(info.srcUrl, tab?.url);
-      const img = await downloadImageViaTabOrWorker(tabId, info.srcUrl, 0);
+      const helper = globalThis.AsOneImageVariants;
+      const candidates = helper ? helper.buildCandidateUrls(info.srcUrl) : [info.srcUrl];
+      await ensureOptionalOriginPermissions(candidates, tab?.url);
+      const img = await downloadBestImageVariant(tabId, info.srcUrl, [], 0);
       const remembered = await getRememberedTabName(tabId, tab?.url);
-      const payload = remembered ? { name: remembered, images: [img] } : { images: [img] };
+      const payloadImage = { filename: img.filename, data_base64: img.data_base64 };
+      const payload = remembered ? { name: remembered, images: [payloadImage] } : { images: [payloadImage] };
       const res = await callBridge("/open", "POST", payload);
       if (res.ok) {
-        flashBadge("OK", "#1f8f4c", "AsOne: wysłano obraz");
+        const dimsInfo = img.width && img.height ? ` (${img.width}×${img.height})` : "";
+        flashBadge("OK", "#1f8f4c", `AsOne: wysłano obraz${dimsInfo}`);
       } else {
         flashBadge("!", "#c62828", `AsOne: ${res.error}`);
         if (res.missingToken) {
@@ -326,13 +526,42 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
 
       const images = Array.isArray(message.images) ? [...message.images] : [];
-      const urls = Array.isArray(message.urls) ? message.urls : [];
-      if (images.length + urls.length > MAX_IMAGES) {
+      const rawItems = Array.isArray(message.items)
+        ? message.items
+            .filter((item) => item && typeof item.url === "string" && item.url)
+            .map((item) => ({
+              url: item.url,
+              variants: Array.isArray(item.variants) ? item.variants : [],
+            }))
+        : (Array.isArray(message.urls) ? message.urls : []).map((url) => ({
+            url,
+            variants: [],
+          }));
+
+      if (images.length + rawItems.length > MAX_IMAGES) {
         throw new Error(`Można wysłać maksymalnie ${MAX_IMAGES} obrazów naraz.`);
       }
-      for (let i = 0; i < urls.length; i += 1) {
-        const downloaded = await downloadImageViaTabOrWorker(tabId, urls[i], images.length);
-        images.push(downloaded);
+
+      const downloaded = await mapWithConcurrency(rawItems, BATCH_CONCURRENCY, (item, idx) =>
+        downloadBestImageVariant(tabId, item.url, item.variants, images.length + idx)
+      );
+
+      let upgradedCount = 0;
+      const seenChosenUrls = new Set();
+      for (const item of downloaded) {
+        if (item.chosenUrl && seenChosenUrls.has(item.chosenUrl)) {
+          continue;
+        }
+        if (item.chosenUrl) {
+          seenChosenUrls.add(item.chosenUrl);
+        }
+        if (item.upgraded) {
+          upgradedCount += 1;
+        }
+        images.push({
+          filename: item.filename,
+          data_base64: item.data_base64,
+        });
       }
 
       const payload = {};
@@ -348,7 +577,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       } else {
         flashBadge("!", "#c62828", `AsOne: ${res.error}`);
       }
-      return res;
+      return { ...res, upgradedCount };
     })()
       .then(sendResponse)
       .catch((err) => sendResponse({ ok: false, error: err.message }));
