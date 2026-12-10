@@ -1,0 +1,31 @@
+language: pl-PL
+early_access: false
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!chrome-asone/icons/*.png"
+    - "!**/*.png"
+    - "!**/*.jpg"
+  path_instructions:
+    - path: "bridge/**/*.py"
+      instructions: |
+        Czysty Python 3 stdlib (zero zależności zewnętrznych). Mostek może wiązać wyłącznie
+        adres loopback 127.0.0.1, wymagać tokenu X-AsOne-Token porównywanego przez
+        hmac.compare_digest, sprawdzać nagłówek Origin (chrome-extension://), weryfikować
+        sygnatury binarne obrazów (magic bytes), chronić ścieżki przed path traversal
+        (is_relative_to) i uruchamiać asone wyłącznie bez shell=True.
+    - path: "chrome-asone/**/*.{js,html,json}"
+      instructions: |
+        Manifest V3 z minimalnymi uprawnieniami. Zakaz wstawiania niezaufanych danych ze stron
+        przez innerHTML (używać textContent / DOM API). Zero sekretów, tokenów i prywatnych
+        adresów sklepów w repozytorium.
+chat:
+  auto_reply: true

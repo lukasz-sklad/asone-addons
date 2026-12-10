@@ -1,0 +1,47 @@
+name: Kontrola PR
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Testy mostka, składnia JS i JSON
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Testy jednostkowe mostka (Python)
+        run: |
+          if [ -f bridge/test_bridge.py ]; then
+            python3 -m unittest discover -s bridge -v
+          fi
+      - name: Składnia skryptów powłoki
+        run: |
+          if [ -f bridge/install.sh ]; then
+            bash -n bridge/install.sh
+          fi
+      - name: Walidacja manifest.json
+        run: |
+          if [ -f chrome-asone/manifest.json ]; then
+            python3 -m json.tool chrome-asone/manifest.json >/dev/null
+          fi
+      - name: Składnia JS rozszerzenia
+        run: |
+          shopt -s nullglob
+          for f in chrome-asone/*.js; do
+            node --check "$f"
+          done
