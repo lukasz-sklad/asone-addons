@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import base64
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -19,6 +20,12 @@ PNG_1X1 = base64.b64decode(
 
 class BridgeTests(unittest.TestCase):
     def setUp(self) -> None:
+        prev_asone_bin = os.environ.pop("ASONE_BIN", None)
+        self.addCleanup(
+            lambda: os.environ.__setitem__("ASONE_BIN", prev_asone_bin)
+            if prev_asone_bin is not None
+            else os.environ.pop("ASONE_BIN", None)
+        )
         self.tmp = tempfile.TemporaryDirectory()
         self.tmp_path = Path(self.tmp.name)
         self.downloads = self.tmp_path / "downloads"
@@ -92,6 +99,97 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertTrue(payload["ok"])
         self.assertTrue(payload["asone_found"])
+
+    def test_missing_origin_rejected(self) -> None:
+        for method, path in (("GET", "/health"), ("POST", "/open"), ("OPTIONS", "/open")):
+            status, payload, _ = self._req(
+                method,
+                path,
+                body={"name": "Test"} if method == "POST" else None,
+                origin=None,
+            )
+            self.assertEqual(status, 403)
+            self.assertFalse(payload["ok"])
+
+    def test_utf8_long_filename_and_folder_byte_limit(self) -> None:
+        long_utf8 = "żółć-" * 80
+        status, payload, _ = self._req(
+            "POST",
+            "/open",
+            body={
+                "name": long_utf8,
+                "images": [
+                    {
+                        "filename": f"{long_utf8}.jpg",
+                        "data_base64": base64.b64encode(PNG_1X1).decode("ascii"),
+                    }
+                ],
+            },
+        )
+        self.assertEqual(status, 200)
+        saved_path = Path(payload["saved"][0])
+        self.assertLessEqual(len(saved_path.parent.name.encode("utf-8")), 120)
+        self.assertLessEqual(len(saved_path.name.encode("utf-8")), 200)
+        self.assertEqual(saved_path.suffix, ".jpg")
+        self.assertTrue(saved_path.exists())
+
+    def test_concurrent_open_does_not_overwrite(self) -> None:
+        results: list[tuple[int, dict]] = []
+        lock = threading.Lock()
+        barrier = threading.Barrier(6)
+
+        def worker(idx: int) -> None:
+            payload_bytes = PNG_1X1 + f"-{idx}".encode("ascii")
+            barrier.wait(timeout=3)
+            status, payload, _ = self._req(
+                "POST",
+                "/open",
+                body={
+                    "name": "Concurrent",
+                    "images": [
+                        {
+                            "filename": "photo.png",
+                            "data_base64": base64.b64encode(payload_bytes).decode("ascii"),
+                        }
+                    ],
+                },
+            )
+            with lock:
+                results.append((status, payload))
+
+        threads = [threading.Thread(target=worker, args=(i,)) for i in range(6)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=5)
+
+        self.assertEqual(len(results), 6)
+        saved_files = [Path(payload["saved"][0]) for status, payload in results if status == 200]
+        self.assertEqual(len(saved_files), 6)
+        self.assertEqual(len(set(saved_files)), 6)
+        for path in saved_files:
+            self.assertTrue(path.exists())
+
+    def test_write_oserror_returns_json_500_and_cleans_up(self) -> None:
+        blocking_file = self.tmp_path / "not-a-directory"
+        blocking_file.write_text("x", encoding="utf-8")
+        self.server.config.downloads_dir = blocking_file
+        status, payload, _ = self._req(
+            "POST",
+            "/open",
+            body={
+                "name": "Test",
+                "images": [
+                    {
+                        "filename": "img.png",
+                        "data_base64": base64.b64encode(PNG_1X1).decode("ascii"),
+                    }
+                ],
+            },
+        )
+        self.assertEqual(status, 500)
+        self.assertFalse(payload["ok"])
+        self.assertEqual(self.calls, [])
 
     def test_open_name_only(self) -> None:
         status, payload, _ = self._req("POST", "/open", body={"name": "  Odkurzacz\nTHOMAS   Aqua  "})

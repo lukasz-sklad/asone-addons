@@ -1,6 +1,7 @@
 const DEFAULT_BRIDGE_URL = "http://127.0.0.1:47321";
 const MENU_NAME = "asone-send-name";
 const MENU_IMAGE = "asone-send-image";
+const MAX_IMAGES = 100;
 
 function normalizeName(text) {
   return String(text || "").replace(/\s+/g, " ").trim();
@@ -52,23 +53,84 @@ async function getSettings(overrides = {}) {
   return { bridgeUrl, token };
 }
 
-async function getRememberedTabName(tabId) {
+function normalizePageUrl(rawUrl) {
+  if (!rawUrl) {
+    return "";
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.hash = "";
+    return parsed.href;
+  } catch {
+    return String(rawUrl).split("#")[0];
+  }
+}
+
+async function getRememberedTabName(tabId, pageUrl = "") {
   if (!tabId || tabId < 0 || !chrome.storage.session) {
     return "";
   }
   const key = `tabName:${tabId}`;
   const res = await chrome.storage.session.get(key);
-  return typeof res[key] === "string" ? res[key] : "";
+  const entry = res[key];
+  if (!entry || typeof entry !== "object" || typeof entry.name !== "string") {
+    return "";
+  }
+  const normalizedUrl = normalizePageUrl(pageUrl);
+  if (normalizedUrl && entry.url !== normalizedUrl) {
+    await chrome.storage.session.remove(key);
+    return "";
+  }
+  return entry.name;
 }
 
-async function setRememberedTabName(tabId, name) {
+async function setRememberedTabName(tabId, name, pageUrl = "") {
   if (!tabId || tabId < 0 || !chrome.storage.session) {
     return;
   }
   const key = `tabName:${tabId}`;
   const clean = normalizeName(name);
   if (clean) {
-    await chrome.storage.session.set({ [key]: clean });
+    await chrome.storage.session.set({
+      [key]: { name: clean, url: normalizePageUrl(pageUrl) },
+    });
+  }
+}
+
+if (chrome.tabs?.onRemoved) {
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    chrome.storage.session?.remove(`tabName:${tabId}`);
+  });
+}
+
+function originPatternForUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return `${parsed.origin}/*`;
+    }
+  } catch {
+    // ignorujemy nieprawidłowe URL-e
+  }
+  return null;
+}
+
+async function ensureOptionalOriginPermission(imageUrl, tabUrl) {
+  const targetOrigin = originPatternForUrl(imageUrl);
+  if (!targetOrigin) {
+    return;
+  }
+  const pageOrigin = originPatternForUrl(tabUrl);
+  if (targetOrigin === pageOrigin) {
+    return;
+  }
+  try {
+    const already = await chrome.permissions.contains({ origins: [targetOrigin] });
+    if (!already) {
+      await chrome.permissions.request({ origins: [targetOrigin] });
+    }
+  } catch {
+    // brak zgody lub kontekstu — zostanie próba z karty lub CORS
   }
 }
 
@@ -184,7 +246,7 @@ async function downloadImageViaTabOrWorker(tabId, imageUrl, index) {
     }
   }
 
-  const resp = await fetch(imageUrl);
+  const resp = await fetch(imageUrl, { credentials: "include" });
   if (!resp.ok) {
     throw new Error(`Nie udało się pobrać obrazu (${resp.status}): ${imageUrl}`);
   }
@@ -203,7 +265,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (!cleanName) {
       return;
     }
-    await setRememberedTabName(tabId, cleanName);
+    await setRememberedTabName(tabId, cleanName, tab?.url);
     const res = await callBridge("/open", "POST", { name: cleanName });
     if (res.ok) {
       flashBadge("OK", "#1f8f4c", `AsOne: ustawiono „${cleanName}”`);
@@ -218,8 +280,9 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
   if (info.menuItemId === MENU_IMAGE && info.srcUrl) {
     try {
+      await ensureOptionalOriginPermission(info.srcUrl, tab?.url);
       const img = await downloadImageViaTabOrWorker(tabId, info.srcUrl, 0);
-      const remembered = await getRememberedTabName(tabId);
+      const remembered = await getRememberedTabName(tabId, tab?.url);
       const payload = remembered ? { name: remembered, images: [img] } : { images: [img] };
       const res = await callBridge("/open", "POST", payload);
       if (res.ok) {
@@ -250,7 +313,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   if (message.type === "getTabName") {
-    getRememberedTabName(message.tabId).then((name) => sendResponse({ name }));
+    getRememberedTabName(message.tabId, message.tabUrl).then((name) => sendResponse({ name }));
     return true;
   }
 
@@ -259,11 +322,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const cleanName = normalizeName(message.name);
       const tabId = message.tabId ?? -1;
       if (cleanName) {
-        await setRememberedTabName(tabId, cleanName);
+        await setRememberedTabName(tabId, cleanName, message.tabUrl);
       }
 
       const images = Array.isArray(message.images) ? [...message.images] : [];
       const urls = Array.isArray(message.urls) ? message.urls : [];
+      if (images.length + urls.length > MAX_IMAGES) {
+        throw new Error(`Można wysłać maksymalnie ${MAX_IMAGES} obrazów naraz.`);
+      }
       for (let i = 0; i < urls.length; i += 1) {
         const downloaded = await downloadImageViaTabOrWorker(tabId, urls[i], images.length);
         images.push(downloaded);

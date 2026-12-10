@@ -12,8 +12,10 @@ const sendSelectedBtn = document.getElementById("send-selected");
 const openOptionsBtn = document.getElementById("open-options");
 
 let currentTabId = -1;
+let currentTabUrl = "";
 let allImages = [];
 const selectedUrls = new Set();
+const MAX_IMAGES = 100;
 
 function setStatus(text, kind = "") {
   statusEl.textContent = text;
@@ -64,6 +66,11 @@ function renderGallery() {
     chk.checked = selectedUrls.has(item.url);
     chk.addEventListener("change", () => {
       if (chk.checked) {
+        if (selectedUrls.size >= MAX_IMAGES) {
+          chk.checked = false;
+          setStatus(`Możesz zaznaczyć maksymalnie ${MAX_IMAGES} obrazów naraz.`, "err");
+          return;
+        }
         selectedUrls.add(item.url);
         card.classList.add("selected");
       } else {
@@ -92,8 +99,13 @@ async function init() {
     return;
   }
   currentTabId = tab.id;
+  currentTabUrl = tab.url || "";
 
-  const remembered = await chrome.runtime.sendMessage({ type: "getTabName", tabId: currentTabId });
+  const remembered = await chrome.runtime.sendMessage({
+    type: "getTabName",
+    tabId: currentTabId,
+    tabUrl: currentTabUrl,
+  });
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId: currentTabId },
@@ -104,6 +116,9 @@ async function init() {
       nameInput.value = remembered?.name || data.suggestedName || "";
       allImages = Array.isArray(data.images) ? data.images : [];
       for (const img of allImages) {
+        if (selectedUrls.size >= MAX_IMAGES) {
+          break;
+        }
         if (Math.max(img.width, img.height) >= MIN_DEFAULT_SIDE) {
           selectedUrls.add(img.url);
         }
@@ -128,10 +143,18 @@ clearNameBtn.addEventListener("click", () => {
 showSmallChk.addEventListener("change", renderGallery);
 
 selectAllBtn.addEventListener("click", () => {
+  let clipped = false;
   for (const item of visibleImages()) {
+    if (selectedUrls.size >= MAX_IMAGES) {
+      clipped = true;
+      break;
+    }
     selectedUrls.add(item.url);
   }
   renderGallery();
+  if (clipped) {
+    setStatus(`Zaznaczono pierwsze ${MAX_IMAGES} obrazów (limit jednego wysłania).`, "err");
+  }
 });
 
 selectNoneBtn.addEventListener("click", () => {
@@ -149,6 +172,7 @@ sendNameOnlyBtn.addEventListener("click", async () => {
   const res = await chrome.runtime.sendMessage({
     type: "sendToAsOne",
     tabId: currentTabId,
+    tabUrl: currentTabUrl,
     name,
     urls: [],
   });
@@ -162,6 +186,42 @@ sendNameOnlyBtn.addEventListener("click", async () => {
   }
 });
 
+async function requestCrossOriginPermissions(urls) {
+  let pageOrigin = "";
+  try {
+    pageOrigin = new URL(currentTabUrl).origin;
+  } catch {
+    pageOrigin = "";
+  }
+  const origins = [];
+  const seen = new Set();
+  for (const raw of urls) {
+    try {
+      const parsed = new URL(raw);
+      if ((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.origin !== pageOrigin) {
+        const pattern = `${parsed.origin}/*`;
+        if (!seen.has(pattern)) {
+          seen.add(pattern);
+          origins.push(pattern);
+        }
+      }
+    } catch {
+      // ignorujemy
+    }
+  }
+  if (origins.length === 0 || !chrome.permissions) {
+    return;
+  }
+  try {
+    const hasAll = await chrome.permissions.contains({ origins });
+    if (!hasAll) {
+      await chrome.permissions.request({ origins });
+    }
+  } catch {
+    // użytkownik mógł odmówić — próbujemy dalej z karty / CORS
+  }
+}
+
 sendSelectedBtn.addEventListener("click", async () => {
   const urls = visibleImages()
     .map((v) => v.url)
@@ -169,11 +229,17 @@ sendSelectedBtn.addEventListener("click", async () => {
   if (urls.length === 0) {
     return;
   }
+  if (urls.length > MAX_IMAGES) {
+    setStatus(`Można wysłać maksymalnie ${MAX_IMAGES} obrazów naraz.`, "err");
+    return;
+  }
   sendSelectedBtn.disabled = true;
+  await requestCrossOriginPermissions(urls);
   setStatus(`Pobieram i wysyłam (${urls.length}) do AsOne…`);
   const res = await chrome.runtime.sendMessage({
     type: "sendToAsOne",
     tabId: currentTabId,
+    tabUrl: currentTabUrl,
     name: nameInput.value.trim(),
     urls,
   });

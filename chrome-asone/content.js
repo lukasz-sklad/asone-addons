@@ -10,23 +10,63 @@
       return null;
     }
     try {
-      return new URL(trimmed, location.href).href;
+      return new URL(trimmed, document.baseURI || location.href).href;
     } catch {
       return null;
     }
+  }
+
+  function parseSrcset(srcset) {
+    const out = [];
+    const text = String(srcset || "");
+    const len = text.length;
+    let i = 0;
+    while (i < len) {
+      while (i < len && /[\s,]/.test(text[i])) i += 1;
+      if (i >= len) break;
+
+      let urlEnd = i;
+      if (text.slice(i, i + 5).toLowerCase() === "data:") {
+        while (urlEnd < len && !/\s/.test(text[urlEnd])) urlEnd += 1;
+      } else {
+        while (urlEnd < len && !/[\s,]/.test(text[urlEnd])) urlEnd += 1;
+      }
+
+      let rawUrl = text.slice(i, urlEnd);
+      i = urlEnd;
+      const endsWithComma = rawUrl.endsWith(",");
+      if (endsWithComma) {
+        rawUrl = rawUrl.slice(0, -1);
+      }
+
+      let descriptor = "";
+      if (!endsWithComma) {
+        while (i < len && /\s/.test(text[i])) i += 1;
+        if (i < len && text[i] !== ",") {
+          const descStart = i;
+          while (i < len && text[i] !== ",") i += 1;
+          descriptor = text.slice(descStart, i).trim();
+        }
+        if (i < len && text[i] === ",") i += 1;
+      }
+
+      if (rawUrl) {
+        out.push({ url: rawUrl, descriptor });
+      }
+    }
+    return out;
   }
 
   function bestFromSrcset(srcset) {
     if (!srcset) return null;
     let bestUrl = null;
     let bestScore = -1;
-    for (const part of String(srcset).split(",")) {
-      const pieces = part.trim().split(/\s+/);
-      const url = resolveUrl(pieces[0]);
+    for (const candidate of parseSrcset(srcset)) {
+      const url = resolveUrl(candidate.url);
       if (!url) continue;
       let score = 1;
-      if (pieces[1]) {
-        const match = pieces[1].match(/^(\d+(?:\.\d+)?)(w|x)$/i);
+      if (candidate.descriptor) {
+        const match = candidate.descriptor.match(/^(\d+(?:\.\d+)?)(w|x)$/i);
         if (match) {
           const val = parseFloat(match[1]);
           score = match[2].toLowerCase() === "x" ? val * 1000 : val;
@@ -68,19 +108,22 @@
       bestFromSrcset(img.srcset) ||
       bestFromSrcset(img.getAttribute("data-srcset"));
     if (fromSet) {
-      addCandidate(fromSet, w, h, "srcset");
+      addCandidate(fromSet, 0, 0, "srcset");
     }
     for (const attr of ["data-zoom-image", "data-large", "data-original", "data-src", "data-lazy-src"]) {
       const val = img.getAttribute(attr);
       if (val) {
-        addCandidate(val, w, h, attr);
+        addCandidate(val, 0, 0, attr);
       }
     }
-    if (img.currentSrc) {
-      addCandidate(img.currentSrc, w, h, "img");
+    const resolvedCurrent = resolveUrl(img.currentSrc);
+    const resolvedSrc = resolveUrl(img.src);
+    if (resolvedCurrent) {
+      addCandidate(resolvedCurrent, w, h, "img");
     }
-    if (img.src) {
-      addCandidate(img.src, w, h, "img");
+    if (resolvedSrc) {
+      const sameAsCurrent = !resolvedCurrent || resolvedSrc === resolvedCurrent;
+      addCandidate(resolvedSrc, sameAsCurrent ? w : 0, sameAsCurrent ? h : 0, "img");
     }
   }
 
@@ -94,13 +137,7 @@
   for (const link of document.querySelectorAll("a[href]")) {
     const href = link.getAttribute("href");
     if (href && /\.(jpe?g|png|webp|avif)(?:[?#].*)?$/i.test(href)) {
-      const innerImg = link.querySelector("img");
-      addCandidate(
-        href,
-        innerImg?.naturalWidth || 0,
-        innerImg?.naturalHeight || 0,
-        "link"
-      );
+      addCandidate(href, 0, 0, "link");
     }
   }
 
