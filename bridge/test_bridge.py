@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+import base64
+import json
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import asone_bridge  # noqa: E402
+
+PNG_1X1 = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)
+
+
+class BridgeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp_path = Path(self.tmp.name)
+        self.downloads = self.tmp_path / "downloads"
+        self.fake_asone = self.tmp_path / "asone"
+        self.fake_asone.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        self.fake_asone.chmod(0o755)
+        self.calls: list[list[str]] = []
+
+        cfg = asone_bridge.BridgeConfig(
+            port=0,
+            token="test-secret-token",
+            downloads_dir=self.downloads,
+            asone_bin=str(self.fake_asone),
+        )
+        self.server = asone_bridge.AsOneBridgeServer(("127.0.0.1", 0), cfg, spawner=self.calls.append)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        self.tmp.cleanup()
+
+    def _req(
+        self,
+        method: str,
+        path: str,
+        body: dict | None = None,
+        token: str | None = "test-secret-token",
+        origin: str | None = "chrome-extension://abcdefghijklmnop",
+    ) -> tuple[int, dict, dict[str, str]]:
+        headers: dict[str, str] = {}
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+            headers["Content-Length"] = str(len(data))
+        if token is not None:
+            headers["X-AsOne-Token"] = token
+        if origin is not None:
+            headers["Origin"] = origin
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                raw = resp.read().decode("utf-8")
+                return resp.status, (json.loads(raw) if raw else {}), dict(resp.headers)
+        except urllib.error.HTTPError as err:
+            try:
+                raw = err.read().decode("utf-8")
+                return err.code, (json.loads(raw) if raw else {}), dict(err.headers)
+            finally:
+                err.close()
+
+    def test_auth_and_origin_enforcement(self) -> None:
+        status, _, _ = self._req("GET", "/health", token=None)
+        self.assertEqual(status, 403)
+        status, _, _ = self._req("GET", "/health", token="wrong")
+        self.assertEqual(status, 403)
+        status, _, _ = self._req("GET", "/health", origin="https://evil.example")
+        self.assertEqual(status, 403)
+        status, _, _ = self._req("OPTIONS", "/open", origin="https://evil.example")
+        self.assertEqual(status, 403)
+
+        status, _, headers = self._req("OPTIONS", "/open", token=None, origin="chrome-extension://xyz")
+        self.assertEqual(status, 204)
+        self.assertEqual(headers.get("Access-Control-Allow-Origin"), "chrome-extension://xyz")
+
+        status, payload, _ = self._req("GET", "/health")
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertTrue(payload["asone_found"])
+
+    def test_open_name_only(self) -> None:
+        status, payload, _ = self._req("POST", "/open", body={"name": "  Odkurzacz\nTHOMAS   Aqua  "})
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["name"], "Odkurzacz THOMAS Aqua")
+        self.assertEqual(payload["count"], 0)
+        self.assertEqual(self.calls, [[str(self.fake_asone), "--name", "Odkurzacz THOMAS Aqua"]])
+
+    def test_open_name_and_image_with_traversal_protection(self) -> None:
+        status, payload, _ = self._req(
+            "POST",
+            "/open",
+            body={
+                "name": "Kubek ASONE",
+                "images": [
+                    {
+                        "filename": "../../etc/passwd",
+                        "data_base64": base64.b64encode(PNG_1X1).decode("ascii"),
+                    }
+                ],
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["count"], 1)
+        saved_path = Path(payload["saved"][0])
+        self.assertTrue(saved_path.is_relative_to(self.downloads.resolve()))
+        self.assertEqual(saved_path.name, "passwd.png")
+        self.assertEqual(saved_path.read_bytes(), PNG_1X1)
+        self.assertEqual(self.calls, [[str(self.fake_asone), "--name", "Kubek ASONE", "--", str(saved_path)]])
+
+    def test_rejects_non_image_magic_bytes(self) -> None:
+        status, payload, _ = self._req(
+            "POST",
+            "/open",
+            body={
+                "name": "Test",
+                "images": [{"filename": "fake.png", "data_base64": base64.b64encode(b"<html>not png</html>").decode("ascii")}],
+            },
+        )
+        self.assertEqual(status, 400)
+        self.assertFalse(payload["ok"])
+        self.assertEqual(self.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wyślij do AsOne</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="icons/icon48.png" alt="" width="20" height="20" />
+        <strong>AsOne</strong>
+      </div>
+      <button id="open-options" class="link-btn" type="button" title="Ustawienia mostka">
+        ⚙ Opcje
+      </button>
+    </header>
+
+    <section class="name-box">
+      <label for="product-name">Nazwa produktu (wielkość liter zostaje zachowana)</label>
+      <div class="name-row">
+        <input id="product-name" type="text" placeholder="Np. Odkurzacz-pioracy THOMAS Aqua" />
+        <button id="clear-name" class="icon-btn" type="button" title="Wyczyść">✕</button>
+      </div>
+      <div class="name-actions">
+        <button id="send-name-only" class="secondary-btn" type="button">
+          Wyślij samą nazwę
+        </button>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <label class="checkbox-label">
+        <input id="show-small" type="checkbox" />
+        Pokaż małe (&lt; 150 px)
+      </label>
+      <div class="toolbar-btns">
+        <button id="select-all" class="link-btn" type="button">Wszystkie</button>
+        <span>·</span>
+        <button id="select-none" class="link-btn" type="button">Odznacz</button>
+      </div>
+    </section>
+
+    <main id="gallery" class="gallery"></main>
+
+    <footer class="footer">
+      <div id="status" class="status" role="status"></div>
+      <button id="send-selected" class="primary-btn" type="button">
+        Wyślij zaznaczone (0) do AsOne
+      </button>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

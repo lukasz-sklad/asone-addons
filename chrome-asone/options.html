@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AsOne — Ustawienia mostka</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #1c1d22;
+        --surface: #25272e;
+        --border: #383b46;
+        --text: #f0f1f4;
+        --dim: #9da3b4;
+        --accent: #4f8ef7;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 system-ui, -apple-system, sans-serif;
+      }
+      main {
+        max-width: 540px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 18px;
+      }
+      p.hint {
+        margin: 0 0 18px;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      label {
+        display: block;
+        margin: 12px 0 6px;
+        font-weight: 600;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font: inherit;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        margin-top: 16px;
+      }
+      button {
+        padding: 8px 14px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
+      }
+      #save {
+        background: var(--accent);
+        color: #fff;
+      }
+      #test {
+        background: #2d3039;
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      #status {
+        margin-top: 14px;
+        font-size: 13px;
+        min-height: 20px;
+      }
+      .ok {
+        color: #38b764;
+      }
+      .err {
+        color: #e05d5d;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Połączenie z lokalnym mostkiem AsOne</h1>
+      <p class="hint">
+        Uruchom <code>./bridge/install.sh</code> w katalogu repozytorium <code>asone-addons</code>,
+        a następnie wklej wygenerowany token z <code>~/.config/asone-bridge/config.json</code>.
+      </p>
+
+      <label for="bridge-url">Adres mostka</label>
+      <input id="bridge-url" type="url" placeholder="http://127.0.0.1:47321" />
+
+      <label for="token">Token (X-AsOne-Token)</label>
+      <input id="token" type="password" placeholder="Wklej token z install.sh" autocomplete="off" />
+
+      <div class="row">
+        <button id="save" type="button">Zapisz</button>
+        <button id="test" type="button">Testuj połączenie</button>
+      </div>
+      <div id="status" role="status"></div>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>
