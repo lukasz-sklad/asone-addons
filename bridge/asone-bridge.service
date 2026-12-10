@@ -4,6 +4,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
+KillMode=process
 ExecStart=/usr/bin/python3 %h/asone-addons/bridge/asone_bridge.py
 Restart=on-failure
 RestartSec=2

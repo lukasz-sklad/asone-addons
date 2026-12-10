@@ -16,6 +16,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import errno
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -113,14 +115,23 @@ def detect_image_extension(data: bytes) -> str | None:
     return None
 
 
+def truncate_utf8(text: str, max_bytes: int) -> str:
+    """Skraca napis do maksymalnie `max_bytes` bajtów UTF-8 bez przecinania znaków."""
+    encoded = text.encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return text
+    return encoded[:max_bytes].decode("utf-8", errors="ignore").rstrip(" .-")
+
+
 def safe_folder_slug(name: str | None) -> str:
     if not name:
         return "inbox"
     cleaned = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "-", normalize_name(name))
     cleaned = re.sub(r"[\s-]+", "-", cleaned).strip(" .-")
+    cleaned = truncate_utf8(cleaned, 120)
     if not cleaned or cleaned in (".", ".."):
         return "inbox"
-    return cleaned[:80]
+    return cleaned
 
 
 def safe_filename(raw_name: str | None, detected_ext: str) -> str:
@@ -134,9 +145,9 @@ def safe_filename(raw_name: str | None, detected_ext: str) -> str:
 
     stem, ext = os.path.splitext(leaf)
     stem = re.sub(r"\s+", "-", stem).strip(" .-")
+    stem = truncate_utf8(stem, 180)
     if not stem or stem in (".", ".."):
         stem = "image"
-    stem = stem[:100]
 
     ext_lower = ext.lower()
     if ext_lower not in IMAGE_EXTENSIONS:
@@ -144,27 +155,45 @@ def safe_filename(raw_name: str | None, detected_ext: str) -> str:
     return f"{stem}{ext_lower}"
 
 
-def unique_dest(folder: Path, filename: str, reserved: set[Path]) -> Path:
-    stem, ext = os.path.splitext(filename)
-    candidate = folder / filename
-    counter = 2
-    while candidate.exists() or candidate in reserved:
-        candidate = folder / f"{stem}-{counter}{ext}"
-        counter += 1
-    reserved.add(candidate)
-    return candidate
-
-
-def write_atomic(dest: Path, data: bytes) -> None:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=".asone-tmp-", dir=str(dest.parent))
+def write_unique_atomic(
+    folder: Path,
+    filename: str,
+    data: bytes,
+    lock: threading.Lock,
+    base_dir: Path,
+) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".asone-tmp-", dir=str(folder))
     tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp_path, dest)
+        stem, ext = os.path.splitext(filename)
+        with lock:
+            counter = 1
+            while True:
+                candidate_name = filename if counter == 1 else f"{stem}-{counter}{ext}"
+                dest = (folder / candidate_name).resolve()
+                if not dest.is_relative_to(base_dir):
+                    raise ValueError("Nieprawidłowa ścieżka pliku")
+                try:
+                    os.link(tmp_path, dest)
+                    tmp_path.unlink(missing_ok=True)
+                    return dest
+                except FileExistsError:
+                    counter += 1
+                except OSError as exc:
+                    if exc.errno not in (errno.EXDEV, errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP):
+                        raise
+                    while dest.exists():
+                        counter += 1
+                        dest = (folder / f"{stem}-{counter}{ext}").resolve()
+                        if not dest.is_relative_to(base_dir):
+                            raise ValueError("Nieprawidłowa ścieżka pliku")
+                    os.replace(tmp_path, dest)
+                    return dest
     except Exception:
         tmp_path.unlink(missing_ok=True)
         raise
@@ -191,6 +220,7 @@ class AsOneBridgeServer(ThreadingHTTPServer):
     ) -> None:
         self.config = config
         self.spawner = spawner
+        self.write_lock = threading.Lock()
         super().__init__(server_address, BridgeRequestHandler)
 
 
@@ -202,9 +232,7 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
 
     def _allowed_origin(self) -> tuple[bool, str | None]:
         origin = self.headers.get("Origin")
-        if origin is None:
-            return True, None
-        if origin.startswith("chrome-extension://"):
+        if origin and origin.startswith("chrome-extension://"):
             return True, origin
         return False, origin
 
@@ -347,20 +375,32 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
 
         saved_paths: list[str] = []
         if decoded_images:
-            base_dir = self.server.config.downloads_dir.expanduser().resolve()
-            base_dir.mkdir(parents=True, exist_ok=True)
-            target_dir = (base_dir / safe_folder_slug(clean_name)).resolve()
-            if not target_dir.is_relative_to(base_dir):
-                self._send_json(400, {"ok": False, "error": "Nieprawidłowy katalog docelowy"}, origin)
-                return
-            reserved: set[Path] = set()
-            for fname, img_bytes in decoded_images:
-                dest = unique_dest(target_dir, fname, reserved).resolve()
-                if not dest.is_relative_to(base_dir):
-                    self._send_json(400, {"ok": False, "error": "Nieprawidłowa ścieżka pliku"}, origin)
+            try:
+                base_dir = self.server.config.downloads_dir.expanduser().resolve()
+                base_dir.mkdir(parents=True, exist_ok=True)
+                target_dir = (base_dir / safe_folder_slug(clean_name)).resolve()
+                if not target_dir.is_relative_to(base_dir):
+                    self._send_json(400, {"ok": False, "error": "Nieprawidłowy katalog docelowy"}, origin)
                     return
-                write_atomic(dest, img_bytes)
-                saved_paths.append(str(dest))
+                for fname, img_bytes in decoded_images:
+                    dest = write_unique_atomic(
+                        target_dir,
+                        fname,
+                        img_bytes,
+                        self.server.write_lock,
+                        base_dir,
+                    )
+                    saved_paths.append(str(dest))
+            except ValueError:
+                for p in saved_paths:
+                    Path(p).unlink(missing_ok=True)
+                self._send_json(400, {"ok": False, "error": "Nieprawidłowa ścieżka pliku"}, origin)
+                return
+            except OSError as exc:
+                for p in saved_paths:
+                    Path(p).unlink(missing_ok=True)
+                self._send_json(500, {"ok": False, "error": f"Nie udało się zapisać obrazów: {exc}"}, origin)
+                return
 
         cmd = [asone_bin]
         if clean_name:
