@@ -6,7 +6,7 @@
 |---|---|---|
 | Dodatek (`chrome-asone/`) | przeglądarka (Chrome, Brave, Chromium; także z Flatpaka) | wybór zdjęć i nazwy na stronie, pobranie największej wersji każdego zdjęcia z sesją przeglądarki |
 | Mostek (`bridge/asone_bridge.py`) | system, usługa `systemd --user`, `127.0.0.1:47321` | przyjęcie zdjęć i nazwy, zapis plików, uruchomienie AsOne |
-| AsOne | system | otwiera zdjęcia w działającym oknie (tryb „Jedno okno programu”) i ustawia nazwę produktu (`--name`) |
+| AsOne | system | otwiera zdjęcia w działającym oknie (tryb „Jedno okno programu”) i ustawia nazwę produktu (`--name`, AsOne nowszy niż 0.1.36) |
 
 ## Przepływ danych
 
