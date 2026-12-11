@@ -14,6 +14,10 @@ const openOptionsBtn = document.getElementById("open-options");
 let currentTabId = -1;
 let currentTabUrl = "";
 let allImages = [];
+// Galeria produktu (gallery.js) i pozostałe obrazy strony – gdy galerii nie ma, wszystko jest w allImages.
+let galleryImages = [];
+let otherImages = [];
+let othersOpen = false;
 const selectedUrls = new Set();
 const MAX_IMAGES = 100;
 
@@ -22,18 +26,26 @@ function setStatus(text, kind = "") {
   statusEl.className = kind ? `status ${kind}` : "status";
 }
 
-function visibleImages() {
+function withoutSmall(list) {
   if (showSmallChk.checked) {
-    return allImages;
+    return list;
   }
   // Mała miniatura nie ukrywa grupy, w której jest wariant o nieznanych wymiarach (np. pełny obraz
   // z data-zoom-image) – rozmiar tego wariantu poznamy dopiero przy pobieraniu.
-  return allImages.filter(
+  return list.filter(
     (img) =>
       img.hasUnmeasured ||
       (img.width === 0 && img.height === 0) ||
       Math.max(img.width, img.height) >= MIN_DEFAULT_SIDE
   );
+}
+
+/** Obrazy, które można wysłać: cała galeria (także małe miniatury) i pozostałe obrazy według filtra rozmiaru. */
+function visibleImages() {
+  if (galleryImages.length > 0) {
+    return [...galleryImages, ...withoutSmall(otherImages)];
+  }
+  return withoutSmall(allImages);
 }
 
 function updateSendButton() {
@@ -44,6 +56,11 @@ function updateSendButton() {
 
 function renderGallery() {
   galleryEl.innerHTML = "";
+  if (galleryImages.length > 0) {
+    renderProductGallery();
+    updateSendButton();
+    return;
+  }
   const list = visibleImages();
   if (list.length === 0) {
     const empty = document.createElement("div");
@@ -57,46 +74,81 @@ function renderGallery() {
   }
 
   for (const item of list) {
-    const card = document.createElement("label");
-    card.className = selectedUrls.has(item.url) ? "card selected" : "card";
-
-    const thumb = document.createElement("img");
-    thumb.src = item.url;
-    thumb.loading = "lazy";
-    thumb.alt = "";
-
-    const meta = document.createElement("div");
-    meta.className = "card-meta";
-
-    const chk = document.createElement("input");
-    chk.type = "checkbox";
-    chk.checked = selectedUrls.has(item.url);
-    chk.addEventListener("change", () => {
-      if (chk.checked) {
-        if (selectedUrls.size >= MAX_IMAGES) {
-          chk.checked = false;
-          setStatus(`Możesz zaznaczyć maksymalnie ${MAX_IMAGES} obrazów naraz.`, "err");
-          return;
-        }
-        selectedUrls.add(item.url);
-        card.classList.add("selected");
-      } else {
-        selectedUrls.delete(item.url);
-        card.classList.remove("selected");
-      }
-      updateSendButton();
-    });
-
-    const dims = document.createElement("span");
-    dims.textContent = item.width && item.height ? `${item.width}×${item.height}` : item.source;
-
-    meta.appendChild(dims);
-    meta.appendChild(chk);
-    card.appendChild(thumb);
-    card.appendChild(meta);
-    galleryEl.appendChild(card);
+    galleryEl.appendChild(renderCard(item));
   }
   updateSendButton();
+}
+
+/** Galeria produktu u góry, pozostałe obrazy strony niżej – zwinięte, rozwijane przyciskiem. */
+function renderProductGallery() {
+  const title = document.createElement("div");
+  title.className = "section-title";
+  title.textContent = `Zdjęcia produktu (${galleryImages.length})`;
+  galleryEl.appendChild(title);
+  for (const item of galleryImages) {
+    galleryEl.appendChild(renderCard(item));
+  }
+
+  const others = withoutSmall(otherImages);
+  if (others.length === 0) {
+    return;
+  }
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "section-toggle";
+  toggle.textContent = `${othersOpen ? "▾" : "▸"} Inne obrazy na stronie (${others.length})`;
+  toggle.setAttribute("aria-expanded", String(othersOpen));
+  toggle.addEventListener("click", () => {
+    othersOpen = !othersOpen;
+    renderGallery();
+  });
+  galleryEl.appendChild(toggle);
+  if (othersOpen) {
+    for (const item of others) {
+      galleryEl.appendChild(renderCard(item));
+    }
+  }
+}
+
+function renderCard(item) {
+  const card = document.createElement("label");
+  card.className = selectedUrls.has(item.url) ? "card selected" : "card";
+
+  const thumb = document.createElement("img");
+  thumb.src = item.url;
+  thumb.loading = "lazy";
+  thumb.alt = "";
+
+  const meta = document.createElement("div");
+  meta.className = "card-meta";
+
+  const chk = document.createElement("input");
+  chk.type = "checkbox";
+  chk.checked = selectedUrls.has(item.url);
+  chk.addEventListener("change", () => {
+    if (chk.checked) {
+      if (selectedUrls.size >= MAX_IMAGES) {
+        chk.checked = false;
+        setStatus(`Możesz zaznaczyć maksymalnie ${MAX_IMAGES} obrazów naraz.`, "err");
+        return;
+      }
+      selectedUrls.add(item.url);
+      card.classList.add("selected");
+    } else {
+      selectedUrls.delete(item.url);
+      card.classList.remove("selected");
+    }
+    updateSendButton();
+  });
+
+  const dims = document.createElement("span");
+  dims.textContent = item.width && item.height ? `${item.width}×${item.height}` : item.source;
+
+  meta.appendChild(dims);
+  meta.appendChild(chk);
+  card.appendChild(thumb);
+  card.appendChild(meta);
+  return card;
 }
 
 async function init() {
@@ -116,18 +168,29 @@ async function init() {
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId: currentTabId },
-      files: ["image_variants.js", "content.js"],
+      files: ["image_variants.js", "gallery.js", "content.js"],
     });
     const data = results?.[0]?.result;
     if (data) {
       nameInput.value = remembered?.name || data.suggestedName || "";
       allImages = Array.isArray(data.images) ? data.images : [];
-      for (const img of allImages) {
-        if (selectedUrls.size >= MAX_IMAGES) {
-          break;
-        }
-        if (Math.max(img.width, img.height) >= MIN_DEFAULT_SIDE) {
+      galleryImages = Array.isArray(data.gallery) ? data.gallery : [];
+      if (galleryImages.length > 0) {
+        // Pozostałe obrazy: bez tych, które są już w galerii (pod dowolnym wariantem adresu).
+        const keyOf = (url) => globalThis.AsOneImageVariants?.canonicalImageKey(url) ?? url;
+        const galleryKeys = new Set(galleryImages.flatMap((g) => [g.url, ...(g.variants || [])].map(keyOf)));
+        otherImages = allImages.filter((img) => ![img.url, ...(img.variants || [])].some((u) => galleryKeys.has(keyOf(u))));
+        for (const img of galleryImages.slice(0, MAX_IMAGES)) {
           selectedUrls.add(img.url);
+        }
+      } else {
+        for (const img of allImages) {
+          if (selectedUrls.size >= MAX_IMAGES) {
+            break;
+          }
+          if (Math.max(img.width, img.height) >= MIN_DEFAULT_SIDE) {
+            selectedUrls.add(img.url);
+          }
         }
       }
     }
@@ -151,7 +214,9 @@ showSmallChk.addEventListener("change", renderGallery);
 
 selectAllBtn.addEventListener("click", () => {
   let clipped = false;
-  for (const item of visibleImages()) {
+  // Przy galerii: zaznacza galerię, a pozostałe obrazy tylko wtedy, gdy są rozwinięte (widoczne).
+  const shown = galleryImages.length > 0 && !othersOpen ? galleryImages : visibleImages();
+  for (const item of shown) {
     if (selectedUrls.size >= MAX_IMAGES) {
       clipped = true;
       break;

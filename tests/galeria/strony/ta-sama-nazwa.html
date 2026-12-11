@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Wszystkie zdjęcia nazwane jak produkt, każde w katalogu ze swoim numerem i rozmiarem
+     (/101-large_default/…, /101-cart_default/…); miniatury w linkach do powiększeń.
+     galeria: 4
+     pierwsze: /101-
+     rozmiary: {"large_default": [800, 800], "cart_default": [80, 80], "thickbox_default": [1200, 1200]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Lampka nocna</title>
+<style>
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .lewa { width: 500px; }
+  #glowne { width: 500px; height: 500px; }
+  .miniatury { display: flex; gap: 6px; list-style: none; padding: 0; }
+  .miniatury img { width: 80px; height: 80px; }
+</style>
+</head>
+<body>
+<div class="produkt">
+  <div class="lewa">
+    <div class="zdjecie"><img id="glowne" src="https://sklep.test/101-large_default/lampka-nocna.jpg" alt=""></div>
+    <ul class="miniatury">
+      <li><a href="https://sklep.test/101-thickbox_default/lampka-nocna.jpg"><img src="https://sklep.test/101-cart_default/lampka-nocna.jpg" alt=""></a></li>
+      <li><a href="https://sklep.test/102-thickbox_default/lampka-nocna.jpg"><img src="https://sklep.test/102-cart_default/lampka-nocna.jpg" alt=""></a></li>
+      <li><a href="https://sklep.test/103-thickbox_default/lampka-nocna.jpg"><img src="https://sklep.test/103-cart_default/lampka-nocna.jpg" alt=""></a></li>
+      <li><a href="https://sklep.test/104-thickbox_default/lampka-nocna.jpg"><img src="https://sklep.test/104-cart_default/lampka-nocna.jpg" alt=""></a></li>
+    </ul>
+  </div>
+  <div class="prawa">
+    <h1>Lampka nocna</h1>
+    <form action="/koszyk"><button>Do koszyka</button></form>
+  </div>
+</div>
+</body>
+</html>

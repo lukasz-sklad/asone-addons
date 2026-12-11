@@ -3,3 +3,6 @@ __pycache__/
 .DS_Store
 *.crx
 *.pem
+
+# Narzędzie testowe galerii: nagrania stron, wyniki i zrzuty (cudze treści)
+.cache/

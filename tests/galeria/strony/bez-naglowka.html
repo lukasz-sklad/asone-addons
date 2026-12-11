@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Strona bez h1 (nazwa w zwykłym akapicie): granica galerii po wysokości; pod długim opisem lista
+     obrazków innych produktów bez linków.
+     galeria: 3
+     pierwsze: /foto/rower-1.jpg
+     bez: /inne/ -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Rower miejski</title>
+<style>
+  .karta { display: flex; gap: 30px; padding: 20px; }
+  .lista { display: flex; flex-direction: column; gap: 10px; }
+  .lista img { width: 450px; height: 340px; }
+  .opis-dlugi { height: 1800px; }
+  .inne { display: flex; gap: 10px; }
+  .inne img { width: 220px; height: 220px; }
+</style>
+</head>
+<body>
+<div class="strona">
+  <div class="karta">
+    <div class="lista">
+      <figure><img src="https://sklep.test/foto/rower-1.jpg?w=950&h=720" alt=""></figure>
+      <figure><img src="https://sklep.test/foto/rower-2.jpg?w=950&h=720" alt=""></figure>
+      <figure><img src="https://sklep.test/foto/rower-3.jpg?w=950&h=720" alt=""></figure>
+    </div>
+    <div><p class="nazwa">Rower miejski 28"</p></div>
+  </div>
+  <div class="opis-dlugi">Opis…</div>
+  <div class="inne">
+    <div><img src="https://sklep.test/inne/a.jpg?w=300&h=300" alt=""></div>
+    <div><img src="https://sklep.test/inne/b.jpg?w=300&h=300" alt=""></div>
+    <div><img src="https://sklep.test/inne/c.jpg?w=300&h=300" alt=""></div>
+  </div>
+</div>
+</body>
+</html>
