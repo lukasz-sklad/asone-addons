@@ -1,0 +1,3 @@
+# Chromium bez okna i Playwright dla Pythona – do tools/galeria/sprawdz.py (budowany przez uruchom.sh).
+FROM mcr.microsoft.com/playwright/python:v1.66.0-noble
+RUN pip3 install --no-cache-dir --break-system-packages playwright==1.66.0

@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- W kolumnie galerii są też: etykieta „nowość” na zdjęciu, lista ikon cech produktu i baner promocji
+     z linkiem do innej strony. Do galerii mają trafić tylko zdjęcia produktu.
+     galeria: 3
+     pierwsze: /media/czajnik-1.jpg
+     bez: /ikony/, /promocja/, /etykiety/
+     rozmiary: {"/ikony/": [364, 158]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Czajnik elektryczny</title>
+<meta property="og:image" content="https://sklep.test/media/czajnik-1.jpg">
+<style>
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .kolumna { width: 560px; }
+  .slajdy { position: relative; display: flex; overflow: hidden; width: 560px; }
+  .slajdy > div img { width: 560px; height: 560px; }
+  .etykieta { position: absolute; top: 10px; left: 10px; width: 76px; height: 16px; }
+  .miniatury { display: flex; gap: 6px; }
+  .miniatury img { width: 90px; height: 90px; }
+  .cechy { display: flex; gap: 10px; }
+  .cechy img { width: 182px; height: 79px; }
+  .promo img { width: 560px; height: 210px; }
+</style>
+</head>
+<body>
+<div class="produkt">
+  <div class="kolumna">
+    <div class="slajdy">
+      <img class="etykieta" src="https://sklep.test/etykiety/nowosc.png?w=76&h=16" alt="">
+      <div><img src="https://sklep.test/media/czajnik-1.jpg?w=1200&h=1200" alt=""></div>
+      <div><img src="https://sklep.test/media/czajnik-2.jpg?w=1200&h=1200" alt=""></div>
+      <div><img src="https://sklep.test/media/czajnik-3.jpg?w=1200&h=1200" alt=""></div>
+    </div>
+    <div class="miniatury">
+      <button><img src="https://sklep.test/media/czajnik-1.jpg?w=90&h=90" alt=""></button>
+      <button><img src="https://sklep.test/media/czajnik-2.jpg?w=90&h=90" alt=""></button>
+      <button><img src="https://sklep.test/media/czajnik-3.jpg?w=90&h=90" alt=""></button>
+    </div>
+    <div class="cechy">
+      <div><picture><source srcset="https://sklep.test/ikony/stal.webp"><img src="https://sklep.test/ikony/stal.png?w=182&h=79" alt=""></picture></div>
+      <div><picture><source srcset="https://sklep.test/ikony/gwarancja.webp"><img src="https://sklep.test/ikony/gwarancja.png?w=182&h=79" alt=""></picture></div>
+    </div>
+    <div class="promo"><a href="/promocja-zimowa"><img src="https://sklep.test/promocja/zima.jpg?w=676&h=254" alt=""></a></div>
+  </div>
+  <div class="opis">
+    <h1>Czajnik elektryczny 1,7 l</h1>
+    <button class="add-to-cart">Do koszyka</button>
+  </div>
+</div>
+</body>
+</html>

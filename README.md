@@ -10,8 +10,9 @@ nie miałby dostępu do natywnej binarki `asone` na hoście bez osłabiania izol
 
 `bridge/asone_bridge.py` działa po stronie hosta (czysty Python 3 stdlib, usługa `systemd --user`)
 na `127.0.0.1:47321`, uwierzytelnia każde żądanie losowym tokenem (`X-AsOne-Token`) i dopuszcza
-wyłącznie rozszerzenia (`Origin: chrome-extension://…`). Dzięki temu jeden kod działa identycznie
-w Flatpak Brave/Chrome, natywnym Chrome/Chromium, Windows i macOS.
+wyłącznie rozszerzenia (`Origin: chrome-extension://…`). Dzięki temu ten sam dodatek działa w Brave/Chrome
+z Flatpaka i w zwykłej instalacji Chrome/Chromium. Skrypt instalacyjny mostka jest na razie tylko dla Linuksa
+(`systemd --user`).
 
 ## Szybka instalacja
 
@@ -42,18 +43,20 @@ w Flatpak Brave/Chrome, natywnym Chrome/Chromium, Windows i macOS.
   do pola nazwy w otwartym oknie AsOne.
 - **Pojedyncze zdjęcie:** kliknij PPM na obrazie → **Wyślij obraz do AsOne** (jeśli wcześniej wysłałeś
   na tej karcie nazwę produktu, zostanie dołączona automatycznie).
-- **Galeria strony (popup pod ikoną rozszerzenia):** zbiera obrazy z aktywnej karty z użyciem sesji
-  i ciasteczek przeglądarki (działa także w hurtowniach za logowaniem), pozwala odhaczyć miniatury
-  i wysłać wybrane zdjęcia razem z nazwą jednym kliknięciem.
+- **Zdjęcia produktu (popup pod ikoną rozszerzenia):** na stronie produktu u góry są zdjęcia z galerii
+  produktu – zaznaczone, każde raz (miniatura i duże zdjęcie tego samego ujęcia to jedna pozycja).
+  Pozostałe obrazy strony (menu, banery, polecane produkty) są niżej, zwinięte w „Inne obrazy na stronie”
+  i niezaznaczone. Gdy dodatek nie rozpozna galerii, pokazuje wszystkie obrazy jak dotąd. Obrazy zbiera
+  z aktywnej karty z użyciem sesji i ciasteczek przeglądarki (działa także w hurtowniach za logowaniem).
 - **Automatyczny wybór największej wersji obrazu:** przed wysłaniem do AsOne dodatek sprawdza także
-  warianty o wyższej rozdzielczości (m.in. usuwa parametry typu `?w=1530&h=1530`, rozpakowuje
-  `/cache/` Magento, `/s720/` Allegro, `/_next/image`, `/cdn-cgi/image`, transformacje Cloudinary,
-  przyrostki WordPress/Shopify/PrestaShop), mierzy rzeczywiste wymiary pobrań i przesyła wyłącznie
-  największy poprawny wariant każdego zdjęcia.
+  warianty o wyższej rozdzielczości (m.in. usuwa parametry rozmiaru typu `?w=1530&h=1530`, katalogi
+  pamięci podręcznej i znaczniki rozmiaru w adresach popularnych platform sklepów i serwerów obrazów),
+  mierzy rzeczywiste wymiary pobrań i przesyła wyłącznie największy poprawny wariant każdego zdjęcia.
 
 ## Testy
 
 ```bash
 python3 -m unittest discover -s bridge -v
-node --test tests/test_image_variants.js
+node --test tests/test_image_variants.js tests/test_gallery.js
+tools/galeria/uruchom.sh --testy   # wykrywanie galerii w Chromium (kontener Podman z Playwright)
 ```

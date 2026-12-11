@@ -111,8 +111,33 @@ input[type="text"]:focus {
   padding: 10px 12px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  /* Wiersze na wysokość karty – przy wielu obrazach siatka się przewija, zamiast zgniatać karty. */
+  grid-auto-rows: max-content;
   gap: 8px;
   align-content: start;
+}
+
+.section-title,
+.section-toggle {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-align: left;
+}
+
+.section-toggle {
+  margin-top: 6px;
+  padding: 6px 2px;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.section-toggle:hover {
+  color: var(--text);
 }
 
 .empty-msg {

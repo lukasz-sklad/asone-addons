@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- Slider z miniaturami pod spodem (klon slajdu na początku, jak w popularnych sliderach), menu z obrazkami
+     w nagłówku, wersje kolorystyczne przy nazwie produktu, polecane produkty pod spodem.
+     galeria: 4
+     pierwsze: /img/kubek-1.jpg
+     bez: /menu/, /warianty/, /polecane/, /logo -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Kubek ceramiczny – sklep</title>
+<meta property="og:image" content="https://sklep.test/img/kubek-1.jpg">
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  header { position: relative; height: 80px; padding: 10px; }
+  .menu { position: absolute; top: 80px; left: 0; display: flex; gap: 10px; opacity: 0; }
+  .menu img { width: 200px; height: 200px; }
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .galeria { width: 600px; }
+  .slajdy { display: flex; overflow: hidden; width: 600px; }
+  .slajd img { width: 600px; height: 600px; }
+  .miniatury { display: flex; gap: 8px; margin-top: 8px; }
+  .miniatury img { width: 80px; height: 80px; }
+  .warianty img { width: 60px; height: 60px; }
+  .polecane { display: flex; gap: 10px; padding: 20px; }
+  .polecane img { width: 200px; height: 200px; }
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="https://sklep.test/logo.png?w=200&h=60" alt="Sklep">
+  <nav class="menu">
+    <a href="/kuchnia"><img src="https://sklep.test/menu/kuchnia.jpg?w=400&h=400" alt=""></a>
+    <a href="/lazienka"><img src="https://sklep.test/menu/lazienka.jpg?w=400&h=400" alt=""></a>
+  </nav>
+</header>
+<main>
+  <div class="produkt">
+    <div class="galeria">
+      <div class="slajdy">
+        <div class="slajd cloned"><img src="https://sklep.test/img/kubek-4.jpg?w=1200&h=1200" alt=""></div>
+        <div class="slajd"><img src="https://sklep.test/img/kubek-1.jpg?w=1200&h=1200" alt=""></div>
+        <div class="slajd"><img src="https://sklep.test/img/kubek-2.jpg?w=1200&h=1200" alt=""></div>
+        <div class="slajd"><img src="https://sklep.test/img/kubek-3.jpg?w=1200&h=1200" alt=""></div>
+        <div class="slajd"><img src="https://sklep.test/img/kubek-4.jpg?w=1200&h=1200" alt=""></div>
+      </div>
+      <div class="miniatury">
+        <button><img src="https://sklep.test/img/kubek-1.jpg?w=160&h=160" alt=""></button>
+        <button><img src="https://sklep.test/img/kubek-2.jpg?w=160&h=160" alt=""></button>
+        <button><img src="https://sklep.test/img/kubek-3.jpg?w=160&h=160" alt=""></button>
+        <button><img src="https://sklep.test/img/kubek-4.jpg?w=160&h=160" alt=""></button>
+      </div>
+    </div>
+    <div class="opis">
+      <h1>Kubek ceramiczny</h1>
+      <p itemprop="price">39 zł</p>
+      <div class="warianty">
+        <a href="/kubek-niebieski"><img src="https://sklep.test/warianty/kubek-niebieski.jpg?w=120&h=120" alt=""></a>
+        <a href="/kubek-zielony"><img src="https://sklep.test/warianty/kubek-zielony.jpg?w=120&h=120" alt=""></a>
+      </div>
+      <button class="add-to-cart">Do koszyka</button>
+    </div>
+  </div>
+  <section class="polecane">
+    <a href="/talerz"><img src="https://sklep.test/polecane/talerz.jpg?w=400&h=400" alt=""></a>
+    <a href="/miska"><img src="https://sklep.test/polecane/miska.jpg?w=400&h=400" alt=""></a>
+    <a href="/dzbanek"><img src="https://sklep.test/polecane/dzbanek.jpg?w=400&h=400" alt=""></a>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Duże zdjęcie tylko dla pierwszego ujęcia; reszta to miniatury z rozmiarem w nazwie (…_thumbnail_128.jpg).
+     Zamiana 128 → 1024 odczytana z pierwszej pary ma trafić do pozostałych miniatur.
+     galeria: 4
+     pierwsze: /komplet-a1_thumbnail_1024.jpg
+     warianty: komplet-a3_thumbnail_1024.jpg
+     rozmiary: {"_1024": [1024, 1024], "_128": [128, 128]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Komplet kawowy</title>
+<meta property="og:image" content="https://sklep.test/miniatury/komplet-a1_thumbnail_1024.jpg">
+<style>
+  .produkt { display: grid; grid-template-columns: 100px 500px 400px; gap: 20px; padding: 20px; }
+  .miniatury img { width: 80px; height: 80px; display: block; margin-bottom: 6px; }
+  .glowne img { width: 500px; height: 500px; }
+</style>
+</head>
+<body>
+<section class="produkt">
+  <div class="galeria-wrap" style="display: contents">
+    <div class="miniatury">
+      <button><img src="https://sklep.test/miniatury/komplet-a1_thumbnail_128.jpg" alt=""></button>
+      <button><img src="https://sklep.test/miniatury/komplet-a2_thumbnail_128.jpg" alt=""></button>
+      <button><img src="https://sklep.test/miniatury/komplet-a3_thumbnail_128.jpg" alt=""></button>
+      <button><img src="https://sklep.test/miniatury/komplet-a4_thumbnail_128.jpg" alt=""></button>
+    </div>
+    <div class="glowne"><img src="https://sklep.test/miniatury/komplet-a1_thumbnail_1024.jpg" alt=""></div>
+  </div>
+  <div class="opis">
+    <h1>Komplet kawowy 12 elementów</h1>
+    <button class="add-to-cart">Do koszyka</button>
+  </div>
+</section>
+</body>
+</html>

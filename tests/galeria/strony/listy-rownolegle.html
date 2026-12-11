@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Slajdy i miniatury o różnych nazwach (…/501/f1.jpg i …/501/f4.jpg), dalsze slajdy wczytywane leniwie
+     (tylko data-src). Nazwa produktu nad galerią na całą szerokość, bez og:image.
+     galeria: 4
+     pierwsze: /501/f1.jpg
+     rozmiary: {"f1.jpg": [1000, 1000], "f4.jpg": [200, 200]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Odkurzacz</title>
+<style>
+  h1 { padding: 10px 20px; }
+  .uklad { display: flex; gap: 30px; padding: 20px; }
+  .slajdy { display: flex; overflow: hidden; width: 500px; }
+  .slajdy img { width: 500px; height: 500px; flex: none; }
+  .miniatury { display: flex; gap: 6px; }
+  .miniatury img { width: 100px; height: 100px; }
+</style>
+</head>
+<body>
+<h1>Odkurzacz workowy</h1>
+<div class="uklad">
+  <div class="zdjecia">
+    <div class="slajdy">
+      <div class="slajd"><img src="https://sklep.test/zdjecia/501/f1.jpg" alt=""></div>
+      <div class="slajd"><img src="https://sklep.test/zdjecia/502/f1.jpg" alt=""></div>
+      <div class="slajd"><img data-src="https://sklep.test/zdjecia/503/f1.jpg" alt=""></div>
+      <div class="slajd"><img data-src="https://sklep.test/zdjecia/504/f1.jpg" alt=""></div>
+    </div>
+    <div class="miniatury">
+      <div class="mini"><img src="https://sklep.test/zdjecia/501/f4.jpg" alt=""></div>
+      <div class="mini"><img src="https://sklep.test/zdjecia/502/f4.jpg" alt=""></div>
+      <div class="mini"><img src="https://sklep.test/zdjecia/503/f4.jpg" alt=""></div>
+      <div class="mini"><img src="https://sklep.test/zdjecia/504/f4.jpg" alt=""></div>
+    </div>
+  </div>
+  <div class="cena"><span itemprop="price">899 zł</span></div>
+</div>
+</body>
+</html>

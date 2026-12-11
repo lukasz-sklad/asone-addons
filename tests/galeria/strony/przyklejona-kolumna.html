@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Zdjęcia jedno pod drugim w przyklejonej kolumnie (position: sticky); dane strukturalne JSON-LD
+     z jednym zdjęciem – reszta tylko w treści strony.
+     galeria: 5
+     pierwsze: /zdjecia/lampa-1.jpg -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Lampa stojąca</title>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "Product", "name": "Lampa stojąca",
+ "image": "https://sklep.test/zdjecia/lampa-1.jpg"}
+</script>
+<style>
+  .uklad { display: flex; gap: 30px; padding: 20px; align-items: flex-start; }
+  .media-kolumna { position: sticky; top: 0; width: 520px; }
+  .media img { width: 520px; height: 520px; display: block; margin-bottom: 10px; }
+  .info { width: 400px; height: 2600px; }
+</style>
+</head>
+<body>
+<div class="uklad">
+  <div class="media-kolumna">
+    <div class="media"><img src="https://sklep.test/zdjecia/lampa-1.jpg?width=1500" alt=""></div>
+    <div class="media"><img src="https://sklep.test/zdjecia/lampa-2.jpg?width=1500" alt=""></div>
+    <div class="media"><img src="https://sklep.test/zdjecia/lampa-3.jpg?width=1500" alt=""></div>
+    <div class="media"><img src="https://sklep.test/zdjecia/lampa-4.jpg?width=1500" alt=""></div>
+    <div class="media"><img src="https://sklep.test/zdjecia/lampa-5.jpg?width=1500" alt=""></div>
+  </div>
+  <div class="info">
+    <h1>Lampa stojąca</h1>
+    <form action="/cart/add"><button name="add">Do koszyka</button></form>
+  </div>
+</div>
+</body>
+</html>

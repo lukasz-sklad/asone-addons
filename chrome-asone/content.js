@@ -189,5 +189,21 @@
     return Math.max(b.width, b.height) - Math.max(a.width, a.height);
   });
 
-  return { suggestedName, images };
+  // Galeria produktu (gallery.js): zdjęcia samego produktu, osobno od reszty obrazów strony.
+  let gallery = [];
+  let gallerySource = null;
+  const galleryHelper = globalThis.AsOneGallery || null;
+  if (galleryHelper) {
+    try {
+      const found = galleryHelper.create({ resolveUrl, bestFromSrcset, variantsHelper }).findProductGallery();
+      if (found) {
+        gallery = found.items;
+        gallerySource = found.source;
+      }
+    } catch {
+      // błąd wykrywania galerii nie blokuje zwykłej listy obrazów
+    }
+  }
+
+  return { suggestedName, images, gallery, gallerySource };
 })();

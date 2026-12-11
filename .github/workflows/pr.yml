@@ -45,6 +45,11 @@ jobs:
           for f in chrome-asone/*.js tests/*.js; do
             node --check "$f"
           done
-      - name: Testy wariantów obrazów i parserów wymiarów (Node)
+      - name: Testy wariantów obrazów, parserów wymiarów i kluczy galerii (Node)
         run: |
-          node --test tests/test_image_variants.js
+          node --test tests/test_image_variants.js tests/test_gallery.js
+      - name: Wykrywanie galerii produktu na stronach testowych (Chromium)
+        run: |
+          python3 -m pip install --quiet playwright==1.66.0
+          python3 -m playwright install --with-deps chromium
+          python3 -m unittest discover -s tests/galeria -v

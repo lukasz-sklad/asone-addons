@@ -1,0 +1,529 @@
+// Galeria produktu na stronie sklepu: zdjęcia samego produktu, bez menu, banerów, ikon i polecanych produktów.
+//
+// 1. Kotwica: zdjęcie wskazane przez stronę jako zdjęcie produktu (og:image, dane strukturalne JSON-LD),
+//    a gdy takiego nie ma w treści – największe zdjęcie w górnej części strony.
+// 2. Kontener: od kotwicy w górę drzewa, dopóki wyższy poziom nie obejmuje nazwy produktu (h1) ani ceny /
+//    przycisku zakupu – galeria to osobna kolumna albo blok obok opisu produktu.
+// 3. Zdjęcia: wszystko w kontenerze – slajdy, miniatury, linki do powiększeń, atrybuty data-*. Miniaturę
+//    i duże zdjęcie tego samego ujęcia łączy wspólny klucz adresu albo ta sama nazwa pliku bez znaczników
+//    rozmiaru. Z par miniatura–duże zdjęcie odczytuje zamianę rozmiaru w adresie (np. _128 → _1024)
+//    i proponuje ją miniaturom, których duża wersja nie jest wczytana na stronie.
+//
+// Uruchamiany razem z content.js (popup.js: chrome.scripting.executeScript). Widzi tylko DOM strony, nie jej
+// zmienne JavaScriptu (dodatek działa w osobnym „świecie” skryptów).
+(() => {
+  const IMAGE_EXT = /\.(?:jpe?g|png|webp|avif|gif)(?:[?#]|$)/i;
+  const IMAGE_ATTR = /zoom|large|full|big|hires|original|image|img|src|photo|href/i;
+  const OUTSIDE = "header, nav, footer, [role=banner], [role=navigation], [role=contentinfo]";
+  const CLONE = ".slick-cloned, .swiper-slide-duplicate, .cloned";
+  const BUY =
+    'form[action*="cart" i], button[name="add"], [itemprop="price"], [itemprop="offers"], ' +
+    '[class*="add-to-cart" i], [class*="addtocart" i], [id*="add-to-cart" i], [class*="add_to_cart" i]';
+  const MAX_GALLERY_KEYS = 60;
+  const SIZE_WORDS = "thumb|thumbs|thumbnail|small|medium|large|big|mini|zoom|full|preview|xs|sm|md|lg|xl|xxl";
+  const SIZE_SUFFIX = new RegExp(`[-_.](?:${SIZE_WORDS})(?:[-_]?\\d{2,4})?(?=$|[-_.])`, "g");
+
+  const GENERIC_NAME = /^(?:image|img|photo|picture|default|thumbnail|thumb|poster|cover|main|preview|original|full)[-_]?\d*$/;
+  const SIZE_PREFIX = new RegExp(`^(?:${SIZE_WORDS})[-_]`);
+  const SIZE_WORD_ONLY = new RegExp(`^(?:${SIZE_WORDS})$`);
+  const SIZE_ONLY = new RegExp(`^(?:${SIZE_WORDS}|[a-z]?\\d{1,4}(?:x\\d{2,4})?)?$`);
+
+  /**
+   * Nazwa pliku i katalogu bez rozszerzenia i znaczników rozmiaru – te same dla miniatury i dużego zdjęcia
+   * ujęcia. Katalog pusty, gdy to tylko rozmiar albo skrót (hash) – różny dla rozmiarów tego samego zdjęcia.
+   */
+  function stemParts(url) {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return null;
+    }
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    let name = segments.pop() || "";
+    try {
+      name = decodeURIComponent(name);
+    } catch {
+      // zostaje nazwa w zapisie procentowym
+    }
+    name = name
+      .toLowerCase()
+      .replace(/\.(?:jpe?g|png|webp|avif|gif)$/, "")
+      .replace(/@[a-z0-9.]+$/, "")
+      .replace(SIZE_SUFFIX, "")
+      .replace(SIZE_PREFIX, "")
+      .replace(/[-_]\d{2,4}x\d{2,4}(?=$|[-_.])/g, "")
+      .replace(/^[a-z]{3}_p[a-z]_/, ""); // przedrostek języka i rozmiaru (np. pol_pm_…, pol_ps_…)
+    // Katalogi bez znaczników rozmiaru (np. 1234-large_default → 1234, thumbs-800x800 → thumbs).
+    const cleaned = segments.map((segment) =>
+      segment
+        .toLowerCase()
+        .replace(/[-_][a-z]+_default$/, "")
+        .replace(SIZE_SUFFIX, "")
+        .replace(/[-_]?\d{2,4}x\d{2,4}/g, "")
+    );
+    // Katalog przy nazwie: sam numer (np. /4/, /800/) to raczej rozmiar, chyba że odcięto od niego znacznik
+    // rozmiaru (1234-large_default – numer zdjęcia); skrót (hash) bywa inny dla każdego rozmiaru zdjęcia.
+    const rawLast = (segments[segments.length - 1] || "").toLowerCase();
+    let dir = cleaned[cleaned.length - 1] || "";
+    const idWithSize = dir !== rawLast && /^\d+$/.test(dir);
+    if (/^[0-9a-f]{16,}$/.test(dir) || (!idWithSize && SIZE_ONLY.test(dir))) dir = "";
+    // Krótka albo ogólna nazwa (1.jpg, f1.jpg, thumbnail.jpg) nie odróżnia ujęć – klucz z całej ścieżki, z numerami
+    // katalogów (lepiej nie połączyć dwóch rozmiarów zdjęcia, niż skleić różne zdjęcia w jedno).
+    const short = name.length < 8 || GENERIC_NAME.test(name);
+    const pathDirs = cleaned.filter((d) => d && !SIZE_WORD_ONLY.test(d));
+    return { name, dir, short, path: `${pathDirs.join("/")}/${name}` };
+  }
+
+  /** Klucz ujęcia z nazwy pliku: sama nazwa, a gdy nie wystarcza (powtarza się w kilku katalogach) – z katalogiem. */
+  function looseStem(url, sharedNames = null) {
+    const parts = stemParts(url);
+    if (!parts) return null;
+    if (parts.short) return parts.path;
+    if (sharedNames?.has(parts.name)) return `${parts.dir}/${parts.name}`;
+    return parts.name;
+  }
+
+  /** Nazwy plików, które w zbiorze adresów występują w kilku różnych katalogach (np. wszystkie zdjęcia produktu
+   * nazwane jak produkt, każde w katalogu ze swoim numerem). */
+  function sharedNames(urls) {
+    const dirsByName = new Map();
+    for (const url of urls) {
+      const parts = stemParts(url);
+      if (!parts || !parts.dir) continue;
+      if (!dirsByName.has(parts.name)) dirsByName.set(parts.name, new Set());
+      dirsByName.get(parts.name).add(parts.dir);
+    }
+    return new Set([...dirsByName].filter(([, dirs]) => dirs.size > 1).map(([name]) => name));
+  }
+
+  function create(helpers) {
+    const { resolveUrl, bestFromSrcset, variantsHelper } = helpers;
+    const keyOf = (url) => (variantsHelper ? variantsHelper.canonicalImageKey(url) : url);
+
+    function usableUrl(raw) {
+      const url = resolveUrl(raw);
+      if (!url || !/^https?:/i.test(url) || /\.svg(?:[?#]|$)/i.test(url)) return null;
+      return url;
+    }
+
+    /** Adresy obrazów z atrybutów jednego elementu (bez src/srcset obrazka – te osobno, z wymiarami). */
+    function attributeUrls(el) {
+      const out = [];
+      for (const attr of el.attributes) {
+        const name = attr.name.toLowerCase();
+        if (name === "src" || name === "srcset" || name === "class" || name === "style" || name === "alt") continue;
+        if (name.endsWith("srcset")) {
+          const best = bestFromSrcset(attr.value);
+          if (best) out.push(best);
+          continue;
+        }
+        if (!IMAGE_ATTR.test(name)) continue;
+        const value = attr.value.trim();
+        if (value.length < 5 || value.length > 2048 || /[\s{}<>]/.test(value) || !IMAGE_EXT.test(value)) continue;
+        const url = usableUrl(value);
+        if (url) out.push(url);
+      }
+      const bg = el.style?.backgroundImage;
+      if (bg) {
+        const match = bg.match(/url\(["']?([^"')]+)["']?\)/);
+        const url = match && usableUrl(match[1]);
+        if (url) out.push(url);
+      }
+      return out;
+    }
+
+    /** Jedno ujęcie z obrazka: jego src/srcset, <picture>, link do powiększenia i atrybuty najbliższych rodziców. */
+    function groupFromImg(img) {
+      const variants = [];
+      const add = (raw, width = 0, height = 0) => {
+        const url = usableUrl(raw);
+        if (url) variants.push({ url, width, height });
+      };
+      add(img.currentSrc, img.naturalWidth, img.naturalHeight);
+      add(img.getAttribute("src"), img.currentSrc ? 0 : img.naturalWidth, img.currentSrc ? 0 : img.naturalHeight);
+      add(bestFromSrcset(img.getAttribute("srcset")));
+      for (const url of attributeUrls(img)) add(url);
+      const picture = img.parentElement?.tagName === "PICTURE" ? img.parentElement : null;
+      if (picture) {
+        for (const source of picture.querySelectorAll("source")) {
+          add(bestFromSrcset(source.getAttribute("srcset") || source.getAttribute("data-srcset")));
+        }
+      }
+      let el = (picture || img).parentElement;
+      for (let depth = 0; el && depth < 3; depth += 1, el = el.parentElement) {
+        if (el.querySelectorAll("img").length > 1) break; // rodzic kilku obrazków – to już nie to ujęcie
+        for (const url of attributeUrls(el)) add(url);
+      }
+      return variants;
+    }
+
+    function distinctKeys(root) {
+      const keys = new Set();
+      for (const img of root.querySelectorAll("img")) {
+        const url = usableUrl(img.currentSrc || img.getAttribute("src"));
+        if (url) keys.add(keyOf(url));
+      }
+      return keys.size;
+    }
+
+    function productHints() {
+      const urls = [];
+      for (const meta of document.querySelectorAll(
+        'meta[property="og:image"], meta[property="og:image:secure_url"], meta[name="twitter:image"], ' +
+          'link[rel="image_src"], [itemprop="image"]'
+      )) {
+        const raw = meta.getAttribute("content") || meta.getAttribute("href") || meta.getAttribute("src");
+        const url = usableUrl(raw);
+        if (url) urls.push(url);
+      }
+      const visit = (node) => {
+        if (Array.isArray(node)) return node.forEach(visit);
+        if (!node || typeof node !== "object") return;
+        if (node["@graph"]) visit(node["@graph"]);
+        const types = [].concat(node["@type"] || []);
+        if (types.includes("Product") || types.includes("ProductGroup")) {
+          for (const image of [].concat(node.image || [])) {
+            const url = usableUrl(typeof image === "string" ? image : image?.url || image?.contentUrl);
+            if (url) urls.push(url);
+          }
+          for (const variant of [].concat(node.hasVariant || [])) visit(variant);
+        }
+      };
+      for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+        try {
+          visit(JSON.parse(script.textContent));
+        } catch {
+          // niepoprawny JSON-LD – pomijamy
+        }
+      }
+      return urls;
+    }
+
+    function isShown(el) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) return false;
+      const style = getComputedStyle(el);
+      return style.visibility !== "hidden" && Number(style.opacity) > 0.05;
+    }
+
+    function productTitle() {
+      for (const h1 of document.querySelectorAll("h1")) {
+        if (!h1.closest(OUTSIDE) && h1.textContent.trim() && isShown(h1)) return h1;
+      }
+      return null;
+    }
+
+    /**
+     * Zdjęcie produktu w treści strony: pasujące do og:image / JSON-LD, inaczej największe przy nazwie produktu
+     * (albo w górnej części strony). Bez pasków (banery) i bez obrazów z nagłówka, menu i stopki strony.
+     */
+    function findAnchor(hints, title) {
+      const hintKeys = new Set(hints.map(keyOf));
+      const hintStems = new Set(hints.map((u) => looseStem(u)).filter(Boolean));
+      const titleRect = title?.getBoundingClientRect();
+      let best = null;
+      let bestScore = 0;
+      for (const img of document.images) {
+        if (img.closest(OUTSIDE) || img.closest(CLONE) || !isShown(img)) continue;
+        const rect = img.getBoundingClientRect();
+        const area = rect.width * rect.height;
+        if (area < 100 * 100 || rect.width > rect.height * 2.5 || rect.height > rect.width * 2.5) continue;
+        const urls = groupFromImg(img).map((v) => v.url);
+        const matches = urls.some((u) => hintKeys.has(keyOf(u)) || hintStems.has(looseStem(u)));
+        // Odległość w pionie od nazwy produktu (0, gdy na tej samej wysokości), bez nazwy – od góry strony.
+        const distance = titleRect
+          ? Math.max(0, rect.top - titleRect.bottom, titleRect.top - rect.bottom)
+          : Math.max(0, rect.top + window.scrollY);
+        const near = distance < window.innerHeight;
+        if (!matches && !near) continue;
+        // Zgodność z og:image / JSON-LD waży więcej niż sam rozmiar.
+        const score = area * (matches ? 4 : 1) * (near ? 2 : 1);
+        if (score > bestScore) {
+          bestScore = score;
+          best = { img, source: matches ? "hint" : "largest" };
+        }
+      }
+      return best;
+    }
+
+    function galleryContainer(anchor, title) {
+      let node = anchor;
+      const anchorRect = anchor.getBoundingClientRect();
+      for (let parent = node.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+        if (parent.matches("main, [role=main], body, html") || parent.matches(OUTSIDE)) break;
+        if (title && parent.contains(title)) break;
+        const buy = parent.querySelector(BUY);
+        if (buy && !node.contains(buy)) break;
+        if (distinctKeys(parent) > MAX_GALLERY_KEYS) break;
+        if (!title && !hasSimilarSibling(node)) {
+          // Bez nazwy produktu: granica po wysokości (miniatury pod zdjęciem tak, polecane produkty niżej nie);
+          // nie dla listy, w której stoi zdjęcie (np. zdjęcia jedno pod drugim).
+          const rect = parent.getBoundingClientRect();
+          if (rect.height > Math.max(anchorRect.height * 2.2, anchorRect.height + 450)) break;
+        }
+        node = parent;
+      }
+      return node;
+    }
+
+    /** Link do innej strony (promocja, inny produkt) – obraz w nim nie jest zdjęciem z galerii. */
+    function linksElsewhere(img, container) {
+      const link = img.closest("a[href]");
+      if (!link || !container.contains(link)) return false;
+      const href = link.getAttribute("href").trim();
+      if (!href || href.startsWith("#") || /^javascript:/i.test(href) || IMAGE_EXT.test(href)) return false;
+      let target;
+      try {
+        target = new URL(href, document.baseURI);
+      } catch {
+        return false;
+      }
+      return /^https?:$/.test(target.protocol) && (target.origin + target.pathname) !== (location.origin + location.pathname);
+    }
+
+    function hasImage(el) {
+      return el.tagName === "IMG" || !!el.querySelector("img") || attributeUrls(el).length > 0;
+    }
+
+    /** Czy element ma rodzeństwo tego samego rodzaju także z obrazem (slajd wśród slajdów, miniatura wśród miniatur). */
+    function hasSimilarSibling(node) {
+      const parent = node.parentElement;
+      if (!parent) return false;
+      for (const sibling of parent.children) {
+        if (sibling !== node && sibling.tagName === node.tagName && !sibling.matches(CLONE) && hasImage(sibling)) return true;
+      }
+      return false;
+    }
+
+    /**
+     * Element listy (slajd, miniatura): najbliższy przodek z podobnym rodzeństwem ([hasSimilarSibling]).
+     * Zwraca { cell, list } albo null, gdy obraz stoi sam (np. ikona cechy produktu, baner).
+     */
+    function listCell(el, container) {
+      let node = el;
+      for (let depth = 0; node && node !== container && depth < 6; depth += 1, node = node.parentElement) {
+        if (hasSimilarSibling(node)) return { cell: node, list: node.parentElement };
+      }
+      return null;
+    }
+
+    /** Ujęcia w kontenerze: grupy adresów (miniatura, slajd, powiększenie) połączone po kluczu i nazwie pliku. */
+    function collectGroups(container) {
+      const groups = [];
+      const consumed = new Set();
+      for (const img of container.querySelectorAll("img")) {
+        let el = img;
+        for (let depth = 0; el && depth < 4; depth += 1, el = el.parentElement) consumed.add(el);
+        if (linksElsewhere(img, container)) continue;
+        const variants = groupFromImg(img);
+        if (variants.length) groups.push({ variants, clone: !!img.closest(CLONE), el: img });
+      }
+      for (const el of [container, ...container.querySelectorAll("*")]) {
+        if (consumed.has(el) || el.tagName === "IMG" || el.tagName === "SOURCE") continue;
+        const urls = attributeUrls(el);
+        if (urls.length) {
+          groups.push({ variants: urls.map((url) => ({ url, width: 0, height: 0 })), clone: !!el.closest(CLONE), el });
+        }
+      }
+      // Łączenie grup (union-find) po kluczu adresu i po nazwie pliku.
+      const shared = sharedNames(groups.flatMap((g) => g.variants.map((v) => v.url)));
+      const parent = groups.map((_, i) => i);
+      const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+      const union = (i, j) => {
+        parent[find(i)] = find(j);
+      };
+      const owner = new Map();
+      groups.forEach((group, i) => {
+        for (const v of group.variants) {
+          for (const token of [`k:${keyOf(v.url)}`, `s:${looseStem(v.url, shared)}`]) {
+            if (token === "s:null") continue;
+            if (owner.has(token)) union(i, owner.get(token));
+            else owner.set(token, i);
+          }
+        }
+      });
+      pairParallelLists(groups, container, find, union);
+      const merged = new Map();
+      groups.forEach((group, i) => {
+        const root = find(i);
+        if (!merged.has(root)) merged.set(root, { variants: [], order: Infinity, els: [], lists: new Set() });
+        const item = merged.get(root);
+        item.variants.push(...group.variants);
+        item.els.push(group.el);
+        if (group.list) item.lists.add(group.list);
+        if (!group.clone) item.order = Math.min(item.order, i);
+      });
+      return Array.from(merged.values());
+    }
+
+    /**
+     * Slajdy i miniatury o różnych adresach (np. …/f1.jpg i …/f4.jpg): dwie listy po tyle samo ujęć (co najmniej
+     * trzy), bez wspólnych ujęć, jedna z dużymi, druga z małymi obrazami – łączone parami według kolejności.
+     */
+    function pairParallelLists(groups, container, find, union) {
+      const byList = new Map();
+      groups.forEach((group, i) => {
+        const found = listCell(group.el, container);
+        group.list = found?.list || null;
+        if (!found || group.clone) return;
+        if (!byList.has(found.list)) byList.set(found.list, []);
+        byList.get(found.list).push(i);
+      });
+      const side = (i) => Math.max(0, ...groups[i].variants.map((v) => Math.max(v.width, v.height)));
+      // Ujęcia listy: po jednym na korzeń (kilka obrazów jednego slajdu to jedno ujęcie), w kolejności.
+      const rootsOf = (indexes) => [...new Set(indexes.map(find))];
+      const lists = [...byList.values()].map(rootsOf).filter((roots) => roots.length >= 3);
+      for (let a = 0; a < lists.length; a += 1) {
+        for (let b = a + 1; b < lists.length; b += 1) {
+          const [first, second] = [lists[a].map(find), lists[b].map(find)];
+          if (first.length !== second.length || first.some((r) => second.includes(r))) continue;
+          const sideOf = (roots) =>
+            roots.map((root) => Math.max(0, ...groups.map((_, i) => (find(i) === root ? side(i) : 0))));
+          const [sidesA, sidesB] = [sideOf(first), sideOf(second)];
+          // Leniwie wczytane slajdy nie mają jeszcze wymiarów – porównanie po medianie znanych, bez par sprzecznych.
+          const median = (sides) => {
+            const known = sides.filter((v) => v > 0).sort((x, y) => x - y);
+            return known.length ? known[Math.floor(known.length / 2)] : 0;
+          };
+          const bigger = (big, small) =>
+            median(small) > 0 && median(big) >= median(small) * 1.5 && big.every((v, k) => !v || !small[k] || v >= small[k]);
+          if (!bigger(sidesA, sidesB) && !bigger(sidesB, sidesA)) continue;
+          first.forEach((root, k) => union(root, second[k]));
+        }
+      }
+    }
+
+    /** Wynik jak w content.js: url (największy znany), wymiary, wszystkie warianty. */
+    function toItem(group) {
+      // Miejsce na stronie: slajd jeszcze bez pełnego zdjęcia jest duży, ikona – mała.
+      let boxMax = 0;
+      let boxMin = 0;
+      for (const el of group.els) {
+        const rect = el.getBoundingClientRect();
+        if (Math.max(rect.width, rect.height) > boxMax) {
+          boxMax = Math.max(rect.width, rect.height);
+          boxMin = Math.min(rect.width, rect.height);
+        }
+      }
+      const byUrl = new Map();
+      for (const v of group.variants) {
+        const prev = byUrl.get(v.url);
+        if (!prev || v.width * v.height > prev.width * prev.height) byUrl.set(v.url, v);
+      }
+      const variants = Array.from(byUrl.values());
+      const measured = variants.filter((v) => v.width > 0 && v.height > 0);
+      const best = measured.sort((a, b) => b.width * b.height - a.width * a.height)[0] || variants[0];
+      return {
+        url: best.url,
+        width: best.width,
+        height: best.height,
+        source: "gallery",
+        variants: variants.map((v) => v.url),
+        hasUnmeasured: variants.length > measured.length,
+        maxSide: Math.max(0, ...measured.map((v) => Math.max(v.width, v.height))),
+        minSide: Math.max(0, ...measured.map((v) => Math.min(v.width, v.height))),
+        boxMax,
+        boxMin,
+        lists: group.lists,
+      };
+    }
+
+    /**
+     * Zamiana rozmiaru w adresie odczytana z ujęcia, które ma miniaturę i duże zdjęcie różniące się tylko
+     * liczbą (np. …_thumbnail_128.jpg i …_thumbnail_1024.jpg), gdy wspólny klucz adresu ich nie łączy.
+     * Proponowana miniaturom bez dużej wersji jako dodatkowy wariant – mostek i tak sprawdza, czy taki adres
+     * istnieje i jest większy.
+     */
+    function learnSizeSwaps(items) {
+      const swaps = new Map();
+      for (const item of items) {
+        for (const small of item.variants) {
+          for (const big of item.variants) {
+            if (small === big || keyOf(small) === keyOf(big)) continue;
+            let p = 0;
+            while (p < small.length && small[p] === big[p]) p += 1;
+            let s = 0;
+            while (s < small.length - p && s < big.length - p && small[small.length - 1 - s] === big[big.length - 1 - s]) s += 1;
+            // Cyfry tuż przed różnicą należą do liczby (128 i 1024 mają wspólne „1”), tak samo tuż po niej.
+            while (p > 0 && /\d/.test(small[p - 1])) p -= 1;
+            while (s > 0 && /\d/.test(small[small.length - s])) s -= 1;
+            const a = small.slice(p, small.length - s);
+            const b = big.slice(p, big.length - s);
+            if (!/^\d{2,4}$/.test(a) || !/^\d{2,4}$/.test(b) || Number(b) <= Number(a)) continue;
+            const before = small.slice(Math.max(0, p - 10), p);
+            const after = small.slice(small.length - s, small.length - s + 6);
+            if (before.length < 2 || !after) continue;
+            swaps.set(before + a + after, before + b + after);
+          }
+        }
+      }
+      if (!swaps.size || swaps.size > 4) return;
+      for (const item of items) {
+        if (item.maxSide >= 300) continue;
+        for (const url of [...item.variants]) {
+          for (const [from, to] of swaps) {
+            const swapped = url.replace(from, to);
+            if (swapped !== url && !item.variants.includes(swapped)) {
+              item.variants.push(swapped);
+              item.hasUnmeasured = true;
+            }
+          }
+        }
+      }
+    }
+
+    function findProductGallery() {
+      const hints = productHints();
+      const title = productTitle();
+      const anchor = findAnchor(hints, title);
+      if (!anchor) return null;
+      const container = galleryContainer(anchor.img, title);
+      const groups = collectGroups(container);
+      groups.sort((a, b) => a.order - b.order);
+      // Najpierw ujęcie z kotwicy (główne zdjęcie produktu).
+      const anchorIndex = groups.findIndex((g) => g.els.includes(anchor.img));
+      if (anchorIndex > 0) groups.unshift(groups.splice(anchorIndex, 1)[0]);
+      const all = groups.map(toItem);
+      // Listy galerii: lista kotwicy i każda, która ma z nią (pośrednio) wspólne ujęcie – np. miniatury slajdów.
+      // Inne listy w kontenerze (ikony cech produktu, wersje kolorystyczne) – tylko duże zdjęcia.
+      const galleryLists = new Set(all[0].lists);
+      for (let changed = true; changed; ) {
+        changed = false;
+        for (const item of all) {
+          if (![...item.lists].some((list) => galleryLists.has(list))) continue;
+          for (const list of item.lists) {
+            if (!galleryLists.has(list)) {
+              galleryLists.add(list);
+              changed = true;
+            }
+          }
+        }
+      }
+      const items = all.filter((item, index) => {
+        // Bez ikon i etykiet (małe albo paski – w pliku i na stronie).
+        const side = Math.max(item.maxSide, item.boxMax);
+        if (!item.hasUnmeasured && (side < 100 || (item.minSide && item.minSide < 40 && item.boxMin < 40))) return false;
+        // Duże na stronie (ukryte – po pliku): zdjęcie produktu także poza listami galerii.
+        const big = item.boxMax ? item.boxMax >= 300 : item.maxSide >= 300;
+        if (index === 0 || big) return true;
+        // Kotwica poza listami: każda lista w kontenerze.
+        return galleryLists.size ? [...item.lists].some((list) => galleryLists.has(list)) : item.lists.size > 0;
+      });
+      learnSizeSwaps(items);
+      for (const item of items) {
+        delete item.maxSide;
+        delete item.minSide;
+        delete item.boxMax;
+        delete item.boxMin;
+        delete item.lists;
+      }
+      if (items.length === 0) return null;
+      return { items, source: anchor.source, container, anchor: anchor.img };
+    }
+
+    return { findProductGallery };
+  }
+
+  globalThis.AsOneGallery = { create, looseStem };
+})();
