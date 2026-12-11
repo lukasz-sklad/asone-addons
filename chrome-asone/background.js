@@ -90,10 +90,26 @@ async function getRememberedTabName(tabId, pageUrl = "") {
   return entry.name;
 }
 
-async function setRememberedTabName(tabId, name, pageUrl = "") {
+// Kolejność operacji zapamiętujących nazwę: numer nadawany przy starcie operacji, a zapis po
+// odpowiedzi mostka tylko wtedy, gdy nowsza operacja tej karty jeszcze niczego nie zapisała.
+// Wolniejsze, wcześniej rozpoczęte żądanie nie nadpisze więc nazwy z nowszej strony.
+let nameOpCounter = 0;
+const lastNameWriteByTab = new Map();
+
+function startNameOp() {
+  nameOpCounter += 1;
+  return nameOpCounter;
+}
+
+async function setRememberedTabName(tabId, name, pageUrl = "", opSeq = Infinity) {
   if (!tabId || tabId < 0 || !chrome.storage.session) {
     return;
   }
+  // Sprawdzenie i oznaczenie bez `await` pomiędzy – inne operacje nie wejdą w środek.
+  if (opSeq <= (lastNameWriteByTab.get(tabId) ?? 0)) {
+    return;
+  }
+  lastNameWriteByTab.set(tabId, opSeq);
   const key = `tabName:${tabId}`;
   const clean = normalizeName(name);
   if (clean) {
@@ -105,6 +121,7 @@ async function setRememberedTabName(tabId, name, pageUrl = "") {
 
 if (chrome.tabs?.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
+    lastNameWriteByTab.delete(tabId);
     chrome.storage.session?.remove(`tabName:${tabId}`);
   });
 }
@@ -457,10 +474,11 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (!cleanName) {
       return;
     }
+    const opSeq = startNameOp();
     const res = await callBridge("/open", "POST", { name: cleanName });
     if (res.ok) {
       // Zapamiętujemy dopiero nazwę przyjętą przez mostek – odrzucona nie trafi do kolejnego obrazu.
-      await setRememberedTabName(tabId, cleanName, tab?.url);
+      await setRememberedTabName(tabId, cleanName, tab?.url, opSeq);
       // Mostek potwierdza przekazanie nazwy do AsOne, nie jej ustawienie w edytorze.
       flashBadge("OK", "#1f8f4c", `AsOne: wysłano nazwę „${cleanName}”`);
     } else {
@@ -519,6 +537,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     (async () => {
       const cleanName = normalizeName(message.name);
       const tabId = message.tabId ?? -1;
+      const opSeq = cleanName ? startNameOp() : 0;
 
       const images = Array.isArray(message.images) ? [...message.images] : [];
       const rawItems = Array.isArray(message.items)
@@ -569,7 +588,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const res = await callBridge("/open", "POST", payload);
       if (res.ok) {
         if (cleanName) {
-          await setRememberedTabName(tabId, cleanName, message.tabUrl);
+          await setRememberedTabName(tabId, cleanName, message.tabUrl, opSeq);
         }
         flashBadge("OK", "#1f8f4c", cleanName ? `AsOne: wysłano „${cleanName}”` : "AsOne: wysłano");
       } else {

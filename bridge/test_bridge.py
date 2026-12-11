@@ -145,6 +145,31 @@ class BridgeTests(unittest.TestCase):
         leftovers = [p for p in self.downloads.rglob("*") if p.is_file()]
         self.assertEqual(leftovers, [])
 
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root usuwa pliki mimo braku prawa zapisu")
+    def test_spawn_failure_with_undeletable_files_still_returns_json(self) -> None:
+        target_dir = self.downloads / "Spawn"
+
+        def failing_spawner(cmd: list[str]) -> None:
+            target_dir.chmod(0o500)  # zapisane obrazy nie dadzą się usunąć
+            raise OSError("brak pliku")
+
+        self.addCleanup(lambda: target_dir.chmod(0o700) if target_dir.exists() else None)
+        self.server.spawner = failing_spawner
+        status, payload, _ = self._req(
+            "POST",
+            "/open",
+            body={
+                "name": "Spawn",
+                "images": [
+                    {"filename": f"img{i}.png", "data_base64": base64.b64encode(PNG_1X1).decode("ascii")}
+                    for i in range(2)
+                ],
+            },
+        )
+        self.assertEqual(status, 500)
+        self.assertFalse(payload["ok"])
+        self.assertIn("Nie udało się uruchomić AsOne", payload["error"])
+
     def test_utf8_long_filename_and_folder_byte_limit(self) -> None:
         long_utf8 = "żółć-" * 80
         status, payload, _ = self._req(
