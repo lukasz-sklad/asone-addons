@@ -13,7 +13,7 @@
 // zmienne JavaScriptu (dodatek działa w osobnym „świecie” skryptów).
 (() => {
   const IMAGE_EXT = /\.(?:jpe?g|png|webp|avif|gif)(?:[?#]|$)/i;
-  const IMAGE_ATTR = /zoom|large|full|big|hires|original|image|img|src|photo|href/i;
+  const IMAGE_ATTR = /zoom|large|full|big|hires|original|image|img|src|photo|href|lazy/i;
   const OUTSIDE = "header, nav, footer, [role=banner], [role=navigation], [role=contentinfo]";
   const CLONE = ".slick-cloned, .swiper-slide-duplicate, .cloned";
   const BUY =
@@ -33,12 +33,15 @@
    * ujęcia. Katalog pusty, gdy to tylko rozmiar albo skrót (hash) – różny dla rozmiarów tego samego zdjęcia.
    */
   function stemParts(url) {
+    const variants = globalThis.AsOneImageVariants;
     let parsed;
     try {
       parsed = new URL(url);
     } catch {
       return null;
     }
+    // Adres pośredniczący (np. /_next/image?url=…) – nazwa pliku jest w adresie wewnętrznym.
+    parsed = variants?.unwrapProxyUrl(parsed) || parsed;
     const segments = parsed.pathname.split("/").filter(Boolean);
     let name = segments.pop() || "";
     try {
@@ -72,7 +75,14 @@
     // katalogów (lepiej nie połączyć dwóch rozmiarów zdjęcia, niż skleić różne zdjęcia w jedno).
     const short = name.length < 8 || GENERIC_NAME.test(name);
     const pathDirs = cleaned.filter((d) => d && !SIZE_WORD_ONLY.test(d));
-    return { name, dir, short, path: `${pathDirs.join("/")}/${name}` };
+    // …i z parametrami adresu innymi niż rozmiar (np. image.php?id=17).
+    const resize = variants?.RESIZE_QUERY_PARAMS;
+    const query = [...parsed.searchParams]
+      .filter(([key]) => !resize?.has(key.toLowerCase()))
+      .map(([key, value]) => `${key}=${value}`)
+      .sort()
+      .join("&");
+    return { name, dir, short, path: `${pathDirs.join("/")}/${name}${query ? `?${query}` : ""}` };
   }
 
   /** Klucz ujęcia z nazwy pliku: sama nazwa, a gdy nie wystarcza (powtarza się w kilku katalogach) – z katalogiem. */
@@ -133,15 +143,51 @@
       return out;
     }
 
-    /** Jedno ujęcie z obrazka: jego src/srcset, <picture>, link do powiększenia i atrybuty najbliższych rodziców. */
+    const LAZY_ATTRS = ["data-src", "data-lazy-src", "data-lazy", "data-original", "data-srcset", "data-lazy-srcset"];
+
+    /** Adres z atrybutów leniwego wczytywania (data-src itp.), gdy inny niż wczytany obraz; inaczej null. */
+    function lazyUrl(img) {
+      for (const name of LAZY_ATTRS) {
+        const value = img.getAttribute(name);
+        const url = value && usableUrl(name.endsWith("srcset") ? bestFromSrcset(value) : value);
+        if (url && url !== usableUrl(img.currentSrc)) return url;
+      }
+      return null;
+    }
+
+    /**
+     * Obrazki „ładowania” na stronie: adres w src kilku obrazków, które czekają na różne zdjęcia (data-src itp.).
+     * Taki adres nie łączy ujęć i nie jest obrazem karty. Liczone raz na wywołanie findProductGallery.
+     */
+    let placeholders = new Set();
+    function findPlaceholders() {
+      const waiting = new Map();
+      for (const img of document.images) {
+        const target = lazyUrl(img);
+        const src = target && usableUrl(img.currentSrc || img.getAttribute("src"));
+        if (!src) continue;
+        if (!waiting.has(src)) waiting.set(src, new Set());
+        waiting.get(src).add(target);
+      }
+      return new Set([...waiting].filter(([, targets]) => targets.size > 1).map(([src]) => src));
+    }
+
+    /**
+     * Jedno ujęcie z obrazka: jego src/srcset, <picture>, link do powiększenia i atrybuty najbliższych rodziców.
+     * Wspólny obrazek „ładowania” albo obrazek rzędu 1×1 przy leniwym wczytywaniu – oznaczony `placeholder`.
+     */
     function groupFromImg(img) {
       const variants = [];
-      const add = (raw, width = 0, height = 0) => {
+      const add = (raw, width = 0, height = 0, placeholder = false) => {
         const url = usableUrl(raw);
-        if (url) variants.push({ url, width, height });
+        if (url) variants.push({ url, width, height, placeholder });
       };
-      add(img.currentSrc, img.naturalWidth, img.naturalHeight);
-      add(img.getAttribute("src"), img.currentSrc ? 0 : img.naturalWidth, img.currentSrc ? 0 : img.naturalHeight);
+      const waiting = lazyUrl(img) !== null;
+      const tiny = img.naturalWidth > 0 && img.naturalWidth * img.naturalHeight <= 16 * 16;
+      const isPlaceholder = (url) => placeholders.has(url) || (waiting && tiny && url === usableUrl(img.currentSrc));
+      add(img.currentSrc, img.naturalWidth, img.naturalHeight, isPlaceholder(usableUrl(img.currentSrc)));
+      const src = usableUrl(img.getAttribute("src"));
+      add(src, img.currentSrc ? 0 : img.naturalWidth, img.currentSrc ? 0 : img.naturalHeight, isPlaceholder(src));
       add(bestFromSrcset(img.getAttribute("srcset")));
       for (const url of attributeUrls(img)) add(url);
       const picture = img.parentElement?.tagName === "PICTURE" ? img.parentElement : null;
@@ -222,8 +268,9 @@
       const hintKeys = new Set(hints.map(keyOf));
       const hintStems = new Set(hints.map((u) => looseStem(u)).filter(Boolean));
       const titleRect = title?.getBoundingClientRect();
-      let best = null;
-      let bestScore = 0;
+      // Zgodne z og:image / JSON-LD mają pierwszeństwo przed samym rozmiarem; bez nich – największe przy nazwie.
+      const best = { hint: null, largest: null };
+      const bestScore = { hint: 0, largest: 0 };
       for (const img of document.images) {
         if (img.closest(OUTSIDE) || img.closest(CLONE) || !isShown(img)) continue;
         const rect = img.getBoundingClientRect();
@@ -237,14 +284,14 @@
           : Math.max(0, rect.top + window.scrollY);
         const near = distance < window.innerHeight;
         if (!matches && !near) continue;
-        // Zgodność z og:image / JSON-LD waży więcej niż sam rozmiar.
-        const score = area * (matches ? 4 : 1) * (near ? 2 : 1);
-        if (score > bestScore) {
-          bestScore = score;
-          best = { img, source: matches ? "hint" : "largest" };
+        const kind = matches ? "hint" : "largest";
+        const score = area * (near ? 2 : 1);
+        if (score > bestScore[kind]) {
+          bestScore[kind] = score;
+          best[kind] = { img, source: kind };
         }
       }
-      return best;
+      return best.hint || best.largest;
     }
 
     function galleryContainer(anchor, title) {
@@ -336,6 +383,7 @@
       const owner = new Map();
       groups.forEach((group, i) => {
         for (const v of group.variants) {
+          if (v.placeholder) continue;
           for (const token of [`k:${keyOf(v.url)}`, `s:${looseStem(v.url, shared)}`]) {
             if (token === "s:null") continue;
             if (owner.has(token)) union(i, owner.get(token));
@@ -381,6 +429,11 @@
           const sideOf = (roots) =>
             roots.map((root) => Math.max(0, ...groups.map((_, i) => (find(i) === root ? side(i) : 0))));
           const [sidesA, sidesB] = [sideOf(first), sideOf(second)];
+          // Miniatura to to samo zdjęcie w mniejszym rozmiarze: te same proporcje w każdej parze o znanych wymiarach
+          // (lista ikon cech czy innych produktów ma inne). Bez żadnej takiej pary – bez łączenia.
+          const [ratiosA, ratiosB] = [ratioOf(first, groups, find), ratioOf(second, groups, find)];
+          const pairs = ratiosA.map((r, k) => [r, ratiosB[k]]).filter(([x, y]) => x && y);
+          if (!pairs.length || pairs.some(([x, y]) => Math.abs(x / y - 1) > 0.15)) continue;
           // Leniwie wczytane slajdy nie mają jeszcze wymiarów – porównanie po medianie znanych, bez par sprzecznych.
           const median = (sides) => {
             const known = sides.filter((v) => v > 0).sort((x, y) => x - y);
@@ -394,8 +447,25 @@
       }
     }
 
+    /** Proporcje (szerokość / wysokość) największego zmierzonego obrazu każdego ujęcia listy; 0 – nieznane. */
+    function ratioOf(roots, groups, find) {
+      return roots.map((root) => {
+        let best = null;
+        groups.forEach((group, i) => {
+          if (find(i) !== root) return;
+          for (const v of group.variants) {
+            if (v.width > 0 && v.height > 0 && (!best || v.width * v.height > best.width * best.height)) best = v;
+          }
+        });
+        return best ? best.width / best.height : 0;
+      });
+    }
+
     /** Wynik jak w content.js: url (największy znany), wymiary, wszystkie warianty. */
     function toItem(group) {
+      // Obrazek „ładowania” tylko wtedy, gdy ujęcie nie ma innych adresów.
+      const real = group.variants.filter((v) => !v.placeholder);
+      group = { ...group, variants: real.length ? real : group.variants };
       // Miejsce na stronie: slajd jeszcze bez pełnego zdjęcia jest duży, ikona – mała.
       let boxMax = 0;
       let boxMin = 0;
@@ -474,6 +544,7 @@
     }
 
     function findProductGallery() {
+      placeholders = findPlaceholders();
       const hints = productHints();
       const title = productTitle();
       const anchor = findAnchor(hints, title);
