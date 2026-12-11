@@ -199,6 +199,16 @@ def write_unique_atomic(
         raise
 
 
+def remove_files_quietly(paths: list[str]) -> None:
+    """Sprząta obrazy zapisane przed błędem. Plik, którego nie da się usunąć (np. katalog bez prawa
+    zapisu), nie przerywa sprzątania reszty ani odpowiedzi JSON z pierwotnym błędem."""
+    for p in paths:
+        try:
+            Path(p).unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def default_spawn(cmd: list[str]) -> None:
     subprocess.Popen(
         cmd,
@@ -399,13 +409,11 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
                     )
                     saved_paths.append(str(dest))
             except ValueError:
-                for p in saved_paths:
-                    Path(p).unlink(missing_ok=True)
+                remove_files_quietly(saved_paths)
                 self._send_json(400, {"ok": False, "error": "Nieprawidłowa ścieżka pliku"}, origin)
                 return
             except OSError as exc:
-                for p in saved_paths:
-                    Path(p).unlink(missing_ok=True)
+                remove_files_quietly(saved_paths)
                 self._send_json(500, {"ok": False, "error": f"Nie udało się zapisać obrazów: {exc}"}, origin)
                 return
 
@@ -420,8 +428,7 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
             self.server.spawner(cmd)
         except OSError as exc:
             # AsOne nie wystartował, więc nikt nie dostał tych ścieżek – usuwamy zapisane pliki.
-            for p in saved_paths:
-                Path(p).unlink(missing_ok=True)
+            remove_files_quietly(saved_paths)
             self._send_json(500, {"ok": False, "error": f"Nie udało się uruchomić AsOne: {exc}"}, origin)
             return
 

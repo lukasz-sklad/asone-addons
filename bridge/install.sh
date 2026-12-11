@@ -29,6 +29,25 @@ SERVICE_DEST="$SYSTEMD_DIR/asone-bridge.service"
 mkdir -p "$CONFIG_DIR" "$SYSTEMD_DIR"
 chmod 700 "$CONFIG_DIR"
 
+# Gotowa konfiguracja to poprawny JSON z tokenem – ją (i token) zachowujemy. Plik po przerwanej
+# instalacji (pusty albo niepełny) i tak nie ma użytecznego tokenu: odkładamy go obok i tworzymy nowy.
+config_ok() {
+  python3 - "$CONFIG_FILE" <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        data = json.load(f)
+except (OSError, ValueError):
+    sys.exit(1)
+sys.exit(0 if isinstance(data, dict) and str(data.get("token", "")).strip() else 1)
+PY
+}
+
+if [[ -f "$CONFIG_FILE" ]] && ! config_ok; then
+  mv -f "$CONFIG_FILE" "$CONFIG_FILE.uszkodzony"
+  echo "Uwaga: $CONFIG_FILE był niepełny (przerwana instalacja?) – odłożony jako config.json.uszkodzony, tworzę nowy." >&2
+fi
+
 if [[ ! -f "$CONFIG_FILE" ]]; then
   ASONE_FOUND="$(command -v asone || true)"
   if [[ -z "$ASONE_FOUND" && -x "$HOME/bin/asone" ]]; then
@@ -37,7 +56,7 @@ if [[ ! -f "$CONFIG_FILE" ]]; then
     ASONE_FOUND="$HOME/.local/bin/asone"
   fi
   python3 - "$CONFIG_FILE" "$ASONE_FOUND" <<'PY'
-import json, os, secrets, sys
+import json, os, secrets, sys, tempfile
 cfg_path, asone_bin = sys.argv[1], sys.argv[2]
 data = {
     "port": 47321,
@@ -46,10 +65,21 @@ data = {
 }
 if asone_bin:
     data["asone_bin"] = asone_bin
-with open(cfg_path, "w", encoding="utf-8") as f:
-    json.dump(data, f, indent=2, ensure_ascii=False)
-    f.write("\n")
-os.chmod(cfg_path, 0o600)
+# Zapis atomowy (plik tymczasowy 0600 + podmiana): przerwanie nie zostawi niepełnego config.json.
+fd, tmp_path = tempfile.mkstemp(prefix=".config-", dir=os.path.dirname(cfg_path))
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, cfg_path)
+except BaseException:
+    try:
+        os.unlink(tmp_path)
+    except OSError:
+        pass
+    raise
 PY
 else
   chmod 600 "$CONFIG_FILE"

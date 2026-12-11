@@ -81,6 +81,20 @@ test("Warianty znalezione na stronie mają miejsce na liście mimo wielu zgadywa
   assert.ok(candidates.includes("https://shop.example/wp-content/uploads/lamp-scaled-300x300.jpg?foo=x"));
 });
 
+test("Zgadywany pełny adres nie znika, gdy ten sam adres jest dalej na liście wariantów ze strony", () => {
+  const base = "https://res.cloudinary.com/demo/image/upload/";
+  const original = `${base}w_300/photo.jpg`;
+  const fromPage = [400, 500, 600, 700, 800].map((w) => `${base}w_${w}/photo.jpg`);
+  const full = `${base}photo.jpg`;
+  const candidates = variants.buildCandidateUrls(original, [...fromPage, full]);
+  assert.ok(candidates.length <= variants.MAX_CANDIDATES_PER_IMAGE);
+  assert.ok(candidates.includes(original));
+  assert.ok(candidates.includes(full), JSON.stringify(candidates));
+  assert.equal(new Set(candidates).size, candidates.length, "bez powtórzeń");
+  // Dwa miejsca dla wariantów ze strony nadal są.
+  assert.ok(candidates.filter((u) => fromPage.includes(u)).length >= 2);
+});
+
 test("Adres blob: zostaje jedynym kandydatem (pobierany w karcie)", () => {
   const blob = "blob:https://shop.example/123e4567-e89b-12d3-a456-426614174000";
   assert.deepEqual(variants.buildCandidateUrls(blob), [blob]);

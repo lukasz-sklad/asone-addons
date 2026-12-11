@@ -331,11 +331,12 @@
       return [];
     }
     const normalizedOriginal = parsedOriginal.href;
-    const seen = new Set([normalizedOriginal]);
 
-    // Najpierw warianty znalezione na stronie – adres, który jest i tu, i wśród zgadywanych,
-    // liczy się jako znaleziony.
+    // Warianty znalezione na stronie i adresy zgadywane zbieramy osobno; adres obecny na obu
+    // listach rozstrzygamy dopiero przy wyborze końcowej listy (inaczej odcięty wariant ze strony
+    // zabrałby go także zgadywanym).
     const extras = [];
+    const seenExtras = new Set([normalizedOriginal]);
     if (Array.isArray(extraVariants)) {
       const sortedExtras = extraVariants
         .filter((u) => typeof u === "string" && !u.startsWith("data:"))
@@ -349,18 +350,19 @@
         });
       for (const extra of sortedExtras) {
         const parsed = safeParseHttpUrl(extra);
-        if (parsed && !seen.has(parsed.href)) {
-          seen.add(parsed.href);
+        if (parsed && !seenExtras.has(parsed.href)) {
+          seenExtras.add(parsed.href);
           extras.push(parsed.href);
         }
       }
     }
 
     const guesses = [];
+    const seenGuesses = new Set([normalizedOriginal]);
     const addUpgrade = (candidateUrl) => {
       const parsed = safeParseHttpUrl(candidateUrl);
-      if (parsed && !seen.has(parsed.href)) {
-        seen.add(parsed.href);
+      if (parsed && !seenGuesses.has(parsed.href)) {
+        seenGuesses.add(parsed.href);
         guesses.push(parsed.href);
       }
     };
@@ -404,10 +406,24 @@
     // RESERVED_EXTRA_SLOTS dla wariantów ze strony, reszta dla zgadywanych; wolne miejsca
     // po zgadywanych dostają kolejne warianty ze strony.
     const slots = MAX_CANDIDATES_PER_IMAGE - 1;
-    const extraSlots = Math.min(extras.length, RESERVED_EXTRA_SLOTS);
-    const chosenGuesses = guesses.slice(0, slots - extraSlots);
-    const chosenExtras = extras.slice(0, slots - chosenGuesses.length);
-    return [...chosenGuesses, normalizedOriginal, ...chosenExtras];
+    const chosen = new Set([normalizedOriginal]);
+    const pick = (list, limit) => {
+      const out = [];
+      for (const href of list) {
+        if (out.length >= limit) {
+          break;
+        }
+        if (!chosen.has(href)) {
+          chosen.add(href);
+          out.push(href);
+        }
+      }
+      return out;
+    };
+    const reservedExtras = pick(extras, RESERVED_EXTRA_SLOTS);
+    const chosenGuesses = pick(guesses, slots - reservedExtras.length);
+    const moreExtras = pick(extras, slots - reservedExtras.length - chosenGuesses.length);
+    return [...chosenGuesses, normalizedOriginal, ...reservedExtras, ...moreExtras];
   }
 
   function readUint16BE(bytes, offset) {
