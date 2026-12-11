@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Leniwe wczytywanie: pierwszy slajd wczytany, pozostałe mają w src wspólny obrazek „ładowania” 1×1,
+     a właściwe zdjęcie w data-src. Miniatury są wczytane. Wspólny obrazek nie może skleić slajdów w jedno.
+     galeria: 4
+     pierwsze: /zdjecia/fotel-1.jpg
+     bez: /grafika/ladowanie
+     rozmiary: {"ladowanie": [1, 1]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Fotel</title>
+<meta property="og:image" content="https://sklep.test/zdjecia/fotel-1.jpg">
+<style>
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .galeria { width: 520px; }
+  .slajdy { display: flex; overflow: hidden; width: 520px; }
+  .slajdy img { width: 520px; height: 520px; flex: none; }
+  .miniatury { display: flex; gap: 8px; }
+  .miniatury img { width: 90px; height: 90px; }
+</style>
+</head>
+<body>
+<div class="produkt">
+  <div class="galeria">
+    <div class="slajdy">
+      <img src="https://sklep.test/zdjecia/fotel-1.jpg?w=1000&h=1000" data-src="https://sklep.test/zdjecia/fotel-1.jpg?w=1000&h=1000" alt="">
+      <img src="https://sklep.test/grafika/ladowanie.gif" data-src="https://sklep.test/zdjecia/fotel-2.jpg?w=1000&h=1000" alt="">
+      <img src="https://sklep.test/grafika/ladowanie.gif" data-src="https://sklep.test/zdjecia/fotel-3.jpg?w=1000&h=1000" alt="">
+      <img src="https://sklep.test/grafika/ladowanie.gif" data-src="https://sklep.test/zdjecia/fotel-4.jpg?w=1000&h=1000" alt="">
+    </div>
+    <div class="miniatury">
+      <button><img src="https://sklep.test/zdjecia/fotel-1.jpg?w=90&h=90" alt=""></button>
+      <button><img src="https://sklep.test/zdjecia/fotel-2.jpg?w=90&h=90" alt=""></button>
+      <button><img src="https://sklep.test/zdjecia/fotel-3.jpg?w=90&h=90" alt=""></button>
+      <button><img src="https://sklep.test/zdjecia/fotel-4.jpg?w=90&h=90" alt=""></button>
+    </div>
+  </div>
+  <div class="opis">
+    <h1>Fotel tapicerowany</h1>
+    <button class="add-to-cart">Do koszyka</button>
+  </div>
+</div>
+</body>
+</html>

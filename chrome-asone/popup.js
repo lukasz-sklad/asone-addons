@@ -176,10 +176,26 @@ async function init() {
       allImages = Array.isArray(data.images) ? data.images : [];
       galleryImages = Array.isArray(data.gallery) ? data.gallery : [];
       if (galleryImages.length > 0) {
-        // Pozostałe obrazy: bez tych, które są już w galerii (pod dowolnym wariantem adresu).
+        // Pozostałe obrazy: bez tych, które są już w galerii (pod dowolnym wariantem adresu). Ich adresy
+        // przechodzą do wariantów zdjęcia galerii – mostek sprawdzi także je (np. większą wersję z og:image).
         const keyOf = (url) => globalThis.AsOneImageVariants?.canonicalImageKey(url) ?? url;
-        const galleryKeys = new Set(galleryImages.flatMap((g) => [g.url, ...(g.variants || [])].map(keyOf)));
-        otherImages = allImages.filter((img) => ![img.url, ...(img.variants || [])].some((u) => galleryKeys.has(keyOf(u))));
+        const byKey = new Map();
+        for (const item of galleryImages) {
+          item.variants = Array.isArray(item.variants) ? item.variants : [];
+          for (const url of [item.url, ...item.variants]) byKey.set(keyOf(url), item);
+        }
+        otherImages = [];
+        for (const img of allImages) {
+          const urls = [img.url, ...(img.variants || [])];
+          const match = urls.map((u) => byKey.get(keyOf(u))).find(Boolean);
+          if (!match) {
+            otherImages.push(img);
+            continue;
+          }
+          for (const url of urls) {
+            if (url !== match.url && !match.variants.includes(url)) match.variants.push(url);
+          }
+        }
         for (const img of galleryImages.slice(0, MAX_IMAGES)) {
           selectedUrls.add(img.url);
         }

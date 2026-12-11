@@ -96,7 +96,7 @@ class GalleryTest(unittest.TestCase):
             path = urlsplit(url).path
             if path == f"/{page_file.name}":
                 route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html)
-            elif re.search(r"\.(?:jpe?g|png|webp|avif|gif)$", path):
+            elif re.search(r"\.(?:jpe?g|png|webp|avif|gif)$", path) or path == "/_next/image":
                 route.fulfill(status=200, content_type="image/png", body=gray_png(*image_size(url, expected["sizes"])))
             else:
                 route.fulfill(status=404, body="")

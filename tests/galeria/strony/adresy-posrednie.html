@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Zdjęcia przez adres pośredniczący ze zmianą rozmiaru (/_next/image?url=…&w=…): nazwa pliku jest w adresie
+     wewnętrznym, ścieżka adresu jest ta sama dla wszystkich zdjęć. Slajdy i miniatury tych samych 3 zdjęć.
+     galeria: 3
+     pierwsze: lampa-stojaca-1.jpg
+     bez: /polecane/
+     rozmiary: {"w=128": [128, 128], "w=1080": [1080, 1080]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Lampa stojąca</title>
+<meta property="og:image" content="https://sklep.test/zdjecia/lampa-stojaca-1.jpg">
+<style>
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .galeria { width: 540px; }
+  .slajdy { display: flex; overflow: hidden; width: 540px; }
+  .slajdy img { width: 540px; height: 540px; flex: none; }
+  .miniatury { display: flex; gap: 8px; }
+  .miniatury img { width: 96px; height: 96px; }
+  .polecane img { width: 220px; height: 220px; }
+</style>
+</head>
+<body>
+<div class="produkt">
+  <div class="galeria">
+    <div class="slajdy">
+      <img src="https://sklep.test/_next/image?url=%2Fzdjecia%2Flampa-stojaca-1.jpg&w=1080&q=75" alt="">
+      <img src="https://sklep.test/_next/image?url=%2Fzdjecia%2Flampa-stojaca-2.jpg&w=1080&q=75" alt="">
+      <img src="https://sklep.test/_next/image?url=%2Fzdjecia%2Flampa-stojaca-3.jpg&w=1080&q=75" alt="">
+    </div>
+    <div class="miniatury">
+      <button><img src="https://sklep.test/_next/image?url=%2Fzdjecia%2Flampa-stojaca-1.jpg&w=128&q=75" alt=""></button>
+      <button><img src="https://sklep.test/_next/image?url=%2Fzdjecia%2Flampa-stojaca-2.jpg&w=128&q=75" alt=""></button>
+      <button><img src="https://sklep.test/_next/image?url=%2Fzdjecia%2Flampa-stojaca-3.jpg&w=128&q=75" alt=""></button>
+    </div>
+  </div>
+  <div class="opis">
+    <h1>Lampa stojąca z abażurem</h1>
+    <button class="add-to-cart">Do koszyka</button>
+  </div>
+</div>
+<div class="polecane">
+  <a href="/kinkiet"><img src="https://sklep.test/_next/image?url=%2Fpolecane%2Fkinkiet.jpg&w=1080&q=75" alt=""></a>
+  <a href="/zyrandol"><img src="https://sklep.test/_next/image?url=%2Fpolecane%2Fzyrandol.jpg&w=1080&q=75" alt=""></a>
+</div>
+</body>
+</html>

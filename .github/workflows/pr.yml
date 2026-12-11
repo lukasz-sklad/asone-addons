@@ -29,11 +29,15 @@ jobs:
           if [ -f bridge/test_bridge.py ]; then
             python3 -m unittest discover -s bridge -v
           fi
-      - name: Składnia skryptów powłoki
+      - name: Składnia skryptów powłoki i narzędzi w Pythonie
         run: |
-          if [ -f bridge/install.sh ]; then
-            bash -n bridge/install.sh
-          fi
+          shopt -s nullglob
+          for f in bridge/install.sh tools/*/*.sh; do
+            bash -n "$f"
+          done
+          for f in tools/*/*.py; do
+            python3 -m py_compile "$f"
+          done
       - name: Walidacja manifest.json
         run: |
           if [ -f chrome-asone/manifest.json ]; then

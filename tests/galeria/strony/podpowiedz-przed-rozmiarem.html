@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Zdjęcie produktu wskazane w og:image jest mniejsze niż grafika reklamowa tuż pod opisem (bez linku).
+     Wskazanie strony ma pierwszeństwo przed rozmiarem: galeria to zdjęcia produktu, nie reklama.
+     galeria: 3
+     pierwsze: /zdjecia/czajnik-1.jpg
+     bez: /reklama/ -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Czajnik</title>
+<meta property="og:image" content="https://sklep.test/zdjecia/czajnik-1.jpg">
+<style>
+  body { margin: 0; }
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .glowne img { width: 400px; height: 400px; }
+  .miniatury { display: flex; gap: 8px; }
+  .miniatury img { width: 90px; height: 90px; }
+  .reklama img { width: 900px; height: 900px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="produkt">
+    <div class="zdjecia">
+      <div class="glowne"><img src="https://sklep.test/zdjecia/czajnik-1.jpg?w=800&h=800" alt=""></div>
+      <div class="miniatury">
+        <a href="https://sklep.test/zdjecia/czajnik-1.jpg?w=800&h=800"><img src="https://sklep.test/zdjecia/czajnik-1.jpg?w=90&h=90" alt=""></a>
+        <a href="https://sklep.test/zdjecia/czajnik-2.jpg?w=800&h=800"><img src="https://sklep.test/zdjecia/czajnik-2.jpg?w=90&h=90" alt=""></a>
+        <a href="https://sklep.test/zdjecia/czajnik-3.jpg?w=800&h=800"><img src="https://sklep.test/zdjecia/czajnik-3.jpg?w=90&h=90" alt=""></a>
+      </div>
+    </div>
+    <div class="opis">
+      <h1>Czajnik stalowy 1,5 l</h1>
+      <button class="add-to-cart">Do koszyka</button>
+    </div>
+  </div>
+  <div class="reklama"><img src="https://sklep.test/reklama/zima.jpg?w=1800&h=1800" alt=""></div>
+</main>
+</body>
+</html>

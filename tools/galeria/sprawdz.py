@@ -5,8 +5,9 @@ ręcznie na stronie; plik lokalny, poza gitem). Dla każdej strony
 w `.cache/galeria/<nazwa>/`:
 
 - `strona.mhtml` – zrzut gotowej strony (DOM po wykonaniu skryptów i obrazy w jednym pliku). Robiony raz, przy
-  pierwszym uruchomieniu albo z `--na-zywo`; może to też być plik z „Zapisz stronę jako → jeden plik”
-  w przeglądarce (np. dla stron, które nie wpuszczają przeglądarki bez okna);
+  pierwszym uruchomieniu, z `--na-zywo` albo po zmianie adresu strony w liście (adres zrzutu: `adres.txt`); może
+  to też być plik z „Zapisz stronę jako → jeden plik” w przeglądarce (bez `adres.txt`; np. dla stron, które nie
+  wpuszczają przeglądarki bez okna);
 - `wynik.json` – to, co zwrócił `content.js` uruchomiony na zrzucie, tak jak robi to okienko dodatku;
 - `strona.png` – zrzut ekranu; zdjęcia uznane za galerię są w czerwonej ramce.
 
@@ -17,6 +18,7 @@ nie widzi zmiennych strony, tylko DOM. Uruchamiać przez `uruchom.sh` (kontener 
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import sys
 from pathlib import Path
@@ -157,7 +159,11 @@ def capture(browser, url: str, target: Path) -> int | None:
         page.evaluate(DROP_OVERLAYS)
         page.evaluate(KEEP_DATA_SCRIPTS)
         snapshot = context.new_cdp_session(page).send("Page.captureSnapshot", {"format": "mhtml"})["data"]
-        target.write_text(snapshot, encoding="utf-8")
+        # Najpierw do pliku tymczasowego: przerwany zapis nie zostawi niepełnego zrzutu pod właściwą nazwą.
+        partial = target.with_name(target.name + ".czesc")
+        partial.write_text(snapshot, encoding="utf-8")
+        partial.replace(target)
+        (target.parent / "adres.txt").write_text(url + "\n", encoding="utf-8")
         return response.status if response else None
     finally:
         context.close()
@@ -167,9 +173,14 @@ def check(browser, name: str, url: str, live: bool) -> dict:
     out = CACHE / name
     out.mkdir(parents=True, exist_ok=True)
     snapshot = out / "strona.mhtml"
+    address = out / "adres.txt"
     summary: dict = {"strona": name}
+    # Wyniki poprzedniego sprawdzenia nie mogą zostać, gdy to się nie uda.
+    for old in ("wynik.json", "strona.png"):
+        (out / old).unlink(missing_ok=True)
     try:
-        if live or not snapshot.exists():
+        other_url = address.exists() and address.read_text(encoding="utf-8").strip() != url
+        if live or not snapshot.exists() or other_url:
             summary["http"] = capture(browser, url, snapshot)
         context = new_context(browser, offline=True)
         try:
@@ -209,6 +220,14 @@ def main() -> int:
     # Kod wyjścia 1, gdy liczba zdjęć w galerii różni się od podanej w liście.
     parser.add_argument("--na-zywo", action="store_true", help="otwórz strony na żywo i zapisz zrzuty od nowa")
     args = parser.parse_args()
+    # Jedno sprawdzanie naraz – wyniki stron leżą we wspólnym katalogu.
+    CACHE.mkdir(parents=True, exist_ok=True)
+    lock = open(CACHE / ".blokada", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("Sprawdzanie już trwa (inne uruchomienie).", file=sys.stderr)
+        return 2
     pages = read_pages(CACHE / "strony.txt")
     if args.strony:
         pages = [p for p in pages if p[0] in args.strony]
@@ -227,8 +246,11 @@ def main() -> int:
         (CACHE / "podsumowanie.json").write_text(json.dumps(summaries, ensure_ascii=False, indent=2), encoding="utf-8")
     checked = [s for s in summaries if "zgodne" in s]
     wrong = [s["strona"] for s in checked if not s["zgodne"]]
+    failed = [s["strona"] for s in summaries if "blad" in s]
     print(f"Zgodne z oczekiwaną liczbą zdjęć: {len(checked) - len(wrong)} z {len(checked)}" + (f"; różne: {', '.join(wrong)}" if wrong else ""))
-    return 1 if wrong else 0
+    if failed:
+        print(f"Nie sprawdzono (błąd): {', '.join(failed)}")
+    return 1 if wrong or failed else 0
 
 
 if __name__ == "__main__":
