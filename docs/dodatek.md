@@ -1,0 +1,91 @@
+# Dodatek przeglądarki (`chrome-asone/`)
+
+Manifest V3, bez zależności i bez kroku budowania – katalog ładuje się w przeglądarce jako rozpakowany dodatek.
+
+## Uprawnienia (`manifest.json`)
+
+| Uprawnienie | Po co |
+|---|---|
+| `contextMenus` | pozycje „Wyślij obraz do AsOne” i „Wyślij do AsOne — nazwa produktu” |
+| `activeTab`, `scripting` | wstrzyknięcie skryptów do karty, w której użytkownik otworzył okienko albo menu |
+| `storage` | ustawienia (`storage.local`) i nazwa produktu zapamiętana dla karty (`storage.session`) |
+| `host_permissions: http://127.0.0.1:47321/*` | połączenie z mostkiem |
+| `optional_host_permissions: http(s)://*/*` | pobieranie zdjęć z innego serwera niż strona; prośba pojawia się przy wysyłce, tylko dla potrzebnych domen |
+
+## Pliki i ich zadania
+
+### `popup.js` – okienko
+
+1. Wstrzykuje do aktywnej karty `image_variants.js`, `gallery.js` i `content.js` (w tej kolejności, w izolowanym
+   świecie skryptów dodatku – widać DOM strony, nie jej zmienne JavaScriptu).
+2. Nazwa w polu: zapamiętana dla karty (z menu kontekstowego), inaczej proponowana przez `content.js`.
+3. Gdy jest galeria produktu: u góry „Zdjęcia produktu (N)”, zaznaczone; niżej zwinięte „Inne obrazy na stronie
+   (M)”, niezaznaczone. Obraz strony, który jest już w galerii pod którymkolwiek adresem (porównanie przez
+   `canonicalImageKey`), nie trafia do „Innych” – jego adresy dochodzą do wariantów zdjęcia galerii.
+4. Bez galerii: wszystkie obrazy strony. Obrazy mniejsze niż 150 px są ukryte (pole „Pokaż małe”), chyba że
+   w grupie jest wariant o nieznanych wymiarach (`hasUnmeasured`) – np. pełny obraz z `data-zoom-image`.
+5. „Wyślij do AsOne”: prośba o dostęp do obcych domen (jeśli trzeba), potem komunikat `sendToAsOne`
+   do workera z adresami i wariantami wybranych zdjęć.
+
+### `content.js` – obrazy i nazwa ze strony
+
+Zwraca `{ suggestedName, images, gallery, gallerySource }`.
+
+- **Nazwa:** zaznaczony tekst, inaczej `h1`, `og:title`, tytuł dokumentu.
+- **Obrazy:** `img` (`currentSrc`, `src`, `srcset`, `data-srcset`, `data-zoom-image`, `data-large`,
+  `data-original`, `data-src`, `data-lazy-src`), `picture source[srcset]`, linki `a[href]` do plików obrazów,
+  `og:image` i `twitter:image`. Adresy jednego obrazu łączy klucz `canonicalImageKey`; każda grupa ma
+  `url`, wymiary (jeśli znane), `variants` i `hasUnmeasured`.
+- **Galeria:** wynik `gallery.js` – opis w [galeria.md](galeria.md).
+
+### `image_variants.js` – wersje adresów i odczyt wymiarów
+
+Działa w karcie (dla `content.js` i `gallery.js`), w workerze i w testach Node (`module.exports`).
+
+- `canonicalImageKey(url)` – klucz „to samo zdjęcie”: adres bez parametrów rozmiaru (`w`, `h`, `width`, `size`…,
+  lista `RESIZE_QUERY_PARAMS`), bez znaczników rozmiaru w ścieżce i po rozpakowaniu adresów pośredniczących
+  (`/_next/image?url=…`, `/cdn-cgi/image/…/`).
+- `buildCandidateUrls(url, extraVariants)` – do 6 kandydatów: adres oryginalny, adresy bez parametrów rozmiaru,
+  ścieżki bez katalogów pamięci podręcznej i znaczników miniatur typowych platform sklepów (`buildPathUpgrades`)
+  oraz warianty znalezione na stronie (2 miejsca zarezerwowane – to prawdziwe adresy, zgadywane ich nie wypychają).
+  Parametry chronione (`PROTECTED_QUERY_PARAMS`, np. identyfikator pliku albo podpis adresu) zostają w adresie.
+- `parseImageInfo(bytes)` – format i wymiary z nagłówka pliku (JPEG, PNG, GIF, WebP, AVIF, BMP, TIFF).
+- `pickBestCandidate(candidates)` – największa powierzchnia, przy remisie większy plik, potem kolejność
+  kandydatów.
+
+Przyrostki wymiarów (np. `-800x600`) są obcinane tylko tam, gdzie na pewno oznaczają miniaturę danej platformy –
+w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka mógłby być innym zdjęciem.
+
+### `background.js` – worker
+
+- **Menu kontekstowe:** nazwa produktu idzie od razu do mostka i po przyjęciu jest zapamiętywana dla karty
+  (`storage.session`, klucz `tabName:<id karty>` razem z adresem strony). Obraz z menu dostaje zapamiętaną nazwę.
+- **`sendToAsOne`:** dla każdego zdjęcia (po 3 naraz) `downloadBestImageVariant`:
+  1. kandydaci z `buildCandidateUrls`;
+  2. pobranie w karcie strony (`fetch` z `credentials: "include"`, wstrzyknięty przez `scripting`), a gdy to się
+     nie uda (CSP, ramka) – z workera;
+  3. odrzucenie odpowiedzi bez obrazu (sygnatura bajtów), pustych i większych niż 64 MiB; limit 12 s na adres;
+  4. wymiary z `parseImageInfo`, w razie potrzeby z `createImageBitmap`;
+  5. wybór `pickBestCandidate`.
+  Dwa zdjęcia, które skończyły na tym samym adresie, idą raz. Potem `POST /open` do mostka.
+- **`testBridge`:** `GET /health` z ustawień (przycisk „Testuj połączenie”).
+- Wynik pokazuje plakietka na ikonie dodatku („OK” albo „!” z opisem błędu w podpowiedzi).
+
+### `options.js` – ustawienia
+
+Adres mostka (domyślnie `http://127.0.0.1:47321`) i token, zapisywane w `storage.local`.
+
+## Komunikaty popup → worker
+
+| `type` | Dane | Odpowiedź |
+|---|---|---|
+| `getTabName` | `tabId`, `tabUrl` | `{ name }` |
+| `sendToAsOne` | `name`, `tabId`, `tabUrl`, `items: [{ url, variants }]` | odpowiedź mostka i `upgradedCount` (ile zdjęć wysłano w większej wersji) |
+| `testBridge` | `bridgeUrl`, `token` | odpowiedź `GET /health` |
+
+## Zasady w kodzie dodatku
+
+- Treści ze stron tylko przez `textContent` i API DOM – bez `innerHTML`.
+- Żadnych tokenów, adresów prywatnych serwerów ani adresów konkretnych sklepów w repozytorium.
+- Skrypty wstrzykiwane do karty nie wysyłają żądań same z siebie – pobieranie zaczyna się dopiero po kliknięciu
+  „Wyślij”, i tylko dla wybranych zdjęć.
