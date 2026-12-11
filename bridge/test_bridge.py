@@ -100,8 +100,8 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertTrue(payload["asone_found"])
 
-    def test_missing_origin_rejected(self) -> None:
-        for method, path in (("GET", "/health"), ("POST", "/open"), ("OPTIONS", "/open")):
+    def test_missing_origin_rejected_for_post_and_options(self) -> None:
+        for method, path in (("POST", "/open"), ("OPTIONS", "/open")):
             status, payload, _ = self._req(
                 method,
                 path,
@@ -110,6 +110,40 @@ class BridgeTests(unittest.TestCase):
             )
             self.assertEqual(status, 403)
             self.assertFalse(payload["ok"])
+        self.assertEqual(self.calls, [])
+
+    def test_health_without_origin_needs_token(self) -> None:
+        # Chrome nie wysyła Origin przy GET z workera rozszerzenia z host_permissions.
+        status, payload, _ = self._req("GET", "/health", origin=None)
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        status, payload, _ = self._req("GET", "/health", origin=None, token=None)
+        self.assertEqual(status, 403)
+        status, payload, _ = self._req("GET", "/health", origin=None, token="wrong")
+        self.assertEqual(status, 403)
+
+    def test_spawn_failure_removes_saved_images(self) -> None:
+        def failing_spawner(cmd: list[str]) -> None:
+            raise OSError("brak pliku")
+
+        self.server.spawner = failing_spawner
+        status, payload, _ = self._req(
+            "POST",
+            "/open",
+            body={
+                "name": "Spawn",
+                "images": [
+                    {
+                        "filename": "img.png",
+                        "data_base64": base64.b64encode(PNG_1X1).decode("ascii"),
+                    }
+                ],
+            },
+        )
+        self.assertEqual(status, 500)
+        self.assertFalse(payload["ok"])
+        leftovers = [p for p in self.downloads.rglob("*") if p.is_file()]
+        self.assertEqual(leftovers, [])
 
     def test_utf8_long_filename_and_folder_byte_limit(self) -> None:
         long_utf8 = "żółć-" * 80

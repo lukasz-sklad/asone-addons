@@ -83,7 +83,8 @@ async function getRememberedTabName(tabId, pageUrl = "") {
   }
   const normalizedUrl = normalizePageUrl(pageUrl);
   if (normalizedUrl && entry.url !== normalizedUrl) {
-    await chrome.storage.session.remove(key);
+    // Nie usuwamy wpisu: mógł go już zapisać nowszy adres tej karty, a ta operacja (np. pobieranie
+    // rozpoczęte na poprzedniej stronie) jest starsza. Wpis znika przy zamknięciu karty.
     return "";
   }
   return entry.name;
@@ -265,10 +266,8 @@ async function fetchUrlInWorker(url) {
     if (!resp.ok) {
       return null;
     }
-    const contentType = (resp.headers.get("content-type") || "").toLowerCase();
-    if (contentType.startsWith("text/")) {
-      return null;
-    }
+    // Bez odrzucania po Content-Type: serwery podają czasem text/plain dla PNG/JPEG. O tym, czy to
+    // obraz, decyduje sygnatura bajtów (parseImageInfo), a limit rozmiaru zostaje.
     const declaredLen = Number(resp.headers.get("content-length") || 0);
     if (declaredLen > MAX_CANDIDATE_BYTES) {
       return null;
@@ -316,10 +315,7 @@ async function fetchCandidatesViaTabOrWorker(tabId, candidateUrls) {
                 if (!resp.ok) {
                   return { url, ok: false };
                 }
-                const ct = (resp.headers.get("content-type") || "").toLowerCase();
-                if (ct.startsWith("text/")) {
-                  return { url, ok: false };
-                }
+                // Bez sprawdzania Content-Type – obraz rozpoznaje sygnatura bajtów w workerze.
                 const declaredLen = Number(resp.headers.get("content-length") || 0);
                 if (declaredLen > maxBytes) {
                   return { url, ok: false };
@@ -461,10 +457,12 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     if (!cleanName) {
       return;
     }
-    await setRememberedTabName(tabId, cleanName, tab?.url);
     const res = await callBridge("/open", "POST", { name: cleanName });
     if (res.ok) {
-      flashBadge("OK", "#1f8f4c", `AsOne: ustawiono „${cleanName}”`);
+      // Zapamiętujemy dopiero nazwę przyjętą przez mostek – odrzucona nie trafi do kolejnego obrazu.
+      await setRememberedTabName(tabId, cleanName, tab?.url);
+      // Mostek potwierdza przekazanie nazwy do AsOne, nie jej ustawienie w edytorze.
+      flashBadge("OK", "#1f8f4c", `AsOne: wysłano nazwę „${cleanName}”`);
     } else {
       flashBadge("!", "#c62828", `AsOne: ${res.error}`);
       if (res.missingToken) {
@@ -521,9 +519,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     (async () => {
       const cleanName = normalizeName(message.name);
       const tabId = message.tabId ?? -1;
-      if (cleanName) {
-        await setRememberedTabName(tabId, cleanName, message.tabUrl);
-      }
 
       const images = Array.isArray(message.images) ? [...message.images] : [];
       const rawItems = Array.isArray(message.items)
@@ -573,7 +568,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       }
       const res = await callBridge("/open", "POST", payload);
       if (res.ok) {
-        flashBadge("OK", "#1f8f4c", cleanName ? `AsOne: ${cleanName}` : "AsOne: wysłano");
+        if (cleanName) {
+          await setRememberedTabName(tabId, cleanName, message.tabUrl);
+        }
+        flashBadge("OK", "#1f8f4c", cleanName ? `AsOne: wysłano „${cleanName}”` : "AsOne: wysłano");
       } else {
         flashBadge("!", "#c62828", `AsOne: ${res.error}`);
       }
