@@ -26,7 +26,14 @@ function visibleImages() {
   if (showSmallChk.checked) {
     return allImages;
   }
-  return allImages.filter((img) => img.width === 0 && img.height === 0 || Math.max(img.width, img.height) >= MIN_DEFAULT_SIDE);
+  // Mała miniatura nie ukrywa grupy, w której jest wariant o nieznanych wymiarach (np. pełny obraz
+  // z data-zoom-image) – rozmiar tego wariantu poznamy dopiero przy pobieraniu.
+  return allImages.filter(
+    (img) =>
+      img.hasUnmeasured ||
+      (img.width === 0 && img.height === 0) ||
+      Math.max(img.width, img.height) >= MIN_DEFAULT_SIDE
+  );
 }
 
 function updateSendButton() {
@@ -257,7 +264,8 @@ sendSelectedBtn.addEventListener("click", async () => {
   });
   if (res?.ok) {
     const suffix = res.upgradedCount > 0 ? " (wybrano większe wersje)" : "";
-    setStatus(`Otworzono w AsOne: ${res.count} zdj.${suffix}`, "ok");
+    // Mostek potwierdza zapis plików i uruchomienie AsOne, nie zakończony import w edytorze.
+    setStatus(`Wysłano do AsOne: ${res.count} zdj.${suffix}`, "ok");
   } else {
     setStatus(res?.error || "Nie udało się wysłać obrazów.", "err");
     if (res?.missingToken) {

@@ -91,6 +91,8 @@
   const suggestedName = selection || h1 || ogTitle || docTitle;
 
   const byUrl = new Map();
+  // Adresy z poznanymi wymiarami, osobno dla każdej grupy (klucz jak w byUrl).
+  const measuredByKey = new Map();
   function addCandidate(rawUrl, width = 0, height = 0, source = "img") {
     const url = resolveUrl(rawUrl);
     if (!url) return;
@@ -99,6 +101,10 @@
     const prev = byUrl.get(key);
     const w = Number(width) || 0;
     const h = Number(height) || 0;
+    if (w > 0 && h > 0) {
+      if (!measuredByKey.has(key)) measuredByKey.set(key, new Set());
+      measuredByKey.get(key).add(url);
+    }
     if (!prev) {
       byUrl.set(key, { url, width: w, height: h, source, variants: [url] });
       return;
@@ -166,6 +172,14 @@
     if (meta.content) {
       addCandidate(meta.content, 0, 0, "meta");
     }
+  }
+
+  // hasUnmeasured: w grupie jest wariant o nieznanych wymiarach (np. data-zoom-image obok
+  // zmierzonej miniatury). Popup nie ukrywa takiej grupy po wymiarach miniatury – pełny obraz
+  // może być duży.
+  for (const [key, item] of byUrl) {
+    const measured = measuredByKey.get(key);
+    item.hasUnmeasured = item.variants.some((u) => !measured || !measured.has(u));
   }
 
   const images = Array.from(byUrl.values()).sort((a, b) => {

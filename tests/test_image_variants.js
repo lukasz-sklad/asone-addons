@@ -51,9 +51,55 @@ test("Wymiary produktów w nazwie pliku (pościel 160x200 vs 200x220) nie są sc
 
   assert.notEqual(variants.canonicalImageKey(bedding160), variants.canonicalImageKey(bedding200));
 
+  // Poza /wp-content/uploads/ przyrostek -WxH to wymiar produktu: bez niego adres mógłby wskazać
+  // zdjęcie innego produktu, więc takiego wariantu nie zgadujemy.
   const candidates = variants.buildCandidateUrls("https://shop.example/uploads/posciel-160x200.webp");
-  assert.ok(candidates.includes("https://shop.example/uploads/posciel.webp"));
+  assert.ok(!candidates.includes("https://shop.example/uploads/posciel.webp"));
   assert.ok(candidates.includes("https://shop.example/uploads/posciel-160x200.webp"));
+
+  // W WordPressie obcinany jest tylko przyrostek miniatury, wymiar w nazwie produktu zostaje.
+  const wpThumb = variants.buildCandidateUrls(
+    "https://shop.example/wp-content/uploads/2026/01/posciel-160x200-300x300.webp"
+  );
+  assert.ok(wpThumb.includes("https://shop.example/wp-content/uploads/2026/01/posciel-160x200.webp"));
+
+  // To samo dla przyrostków Shopify poza CDN Shopify.
+  const notShopify = variants.buildCandidateUrls("https://shop.example/img/koszulka_600x600.png");
+  assert.ok(!notShopify.includes("https://shop.example/img/koszulka.png"));
+  const shopifyOwnDomain = variants.buildCandidateUrls("https://shop.example/cdn/shop/files/koszulka_600x600.png");
+  assert.ok(shopifyOwnDomain.includes("https://shop.example/cdn/shop/files/koszulka.png"));
+});
+
+test("Warianty znalezione na stronie mają miejsce na liście mimo wielu zgadywanych adresów", () => {
+  const original = "https://shop.example/wp-content/uploads/lamp-scaled-300x300.jpg?foo=x&w=300";
+  const fromSrcset = "https://shop.example/wp-content/uploads/lamp-scaled-300x300.jpg?foo=x&w=2048";
+  const candidates = variants.buildCandidateUrls(original, [fromSrcset]);
+  assert.ok(candidates.length <= variants.MAX_CANDIDATES_PER_IMAGE);
+  assert.ok(candidates.includes(original));
+  assert.ok(candidates.includes(fromSrcset));
+  // Zgadywane adresy nadal są, tylko nie zajmują wszystkich miejsc.
+  assert.ok(candidates.includes("https://shop.example/wp-content/uploads/lamp-scaled-300x300.jpg?foo=x"));
+});
+
+test("Adres blob: zostaje jedynym kandydatem (pobierany w karcie)", () => {
+  const blob = "blob:https://shop.example/123e4567-e89b-12d3-a456-426614174000";
+  assert.deepEqual(variants.buildCandidateUrls(blob), [blob]);
+  assert.deepEqual(variants.buildCandidateUrls(blob, ["https://shop.example/a.jpg"]), [blob]);
+});
+
+test("Cloudinary: długi segment bez ukośnika nie powoduje kwadratowego czasu", () => {
+  const longSegment = "https://res.cloudinary.com/demo/image/upload/" + "w_-".repeat(20000) + "photo.jpg";
+  const started = Date.now();
+  variants.buildCandidateUrls(longSegment);
+  variants.canonicalImageKey(longSegment);
+  assert.ok(Date.now() - started < 500, `trwało ${Date.now() - started} ms`);
+
+  // Kilka segmentów transformacji z rzędu i wersja zostają obsłużone jak dotąd.
+  const chained = "https://res.cloudinary.com/demo/image/upload/c_fill,w_800/q_auto,f_auto/v123/shoe.jpg";
+  assert.equal(variants.canonicalImageKey(chained), "https://res.cloudinary.com/demo/image/upload/v123/shoe.jpg");
+  // Nazwa pliku nigdy nie jest obcinana, nawet gdy wygląda jak transformacja.
+  const fileOnly = "https://res.cloudinary.com/demo/image/upload/w_800.jpg";
+  assert.equal(variants.canonicalImageKey(fileOnly), fileOnly);
 });
 
 test("Chroni parametry identyfikujące i podpisane URL-e przed całkowitym wycięciem query", () => {

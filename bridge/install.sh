@@ -7,9 +7,23 @@ SERVICE_SRC="$SCRIPT_DIR/asone-bridge.service"
 
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/asone-bridge"
 CONFIG_FILE="$CONFIG_DIR/config.json"
-MGR_XDG_CONFIG_HOME="$(systemctl --user show-environment 2>/dev/null | sed -n 's/^XDG_CONFIG_HOME=//p' | head -n1 || true)"
-SYSTEMD_BASE_DIR="${MGR_XDG_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}}"
-SYSTEMD_DIR="$SYSTEMD_BASE_DIR/systemd/user"
+# Gdzie szukać jednostek, decyduje działający menedżer `systemd --user`, a nie środowisko tej powłoki.
+# Bierzemy więc jego ścieżki wyszukiwania (właściwość UnitPath) przez D-Bus w formacie JSON – bez
+# kodowania powłoki – i wybieramy stały katalog użytkownika (ten sam, w którym leży `user.control`).
+# Ścieżkę konfiguracji jednostka i tak dostaje jawnie (ASONE_BRIDGE_CONFIG niżej).
+SYSTEMD_DIR="$(busctl --user --json=short get-property org.freedesktop.systemd1 /org/freedesktop/systemd1 \
+  org.freedesktop.systemd1.Manager UnitPath 2>/dev/null | python3 -c '
+import json, sys
+try:
+    paths = json.load(sys.stdin)["data"]
+except (ValueError, KeyError, TypeError):
+    sys.exit(0)
+for path in paths:
+    if path.endswith("/systemd/user.control") and not path.startswith("/run/"):
+        print(path[: -len(".control")])
+        break
+' || true)"
+SYSTEMD_DIR="${SYSTEMD_DIR:-$HOME/.config/systemd/user}"
 SERVICE_DEST="$SYSTEMD_DIR/asone-bridge.service"
 
 mkdir -p "$CONFIG_DIR" "$SYSTEMD_DIR"
@@ -47,21 +61,26 @@ import sys
 src, dest, bridge, config_file = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 
 
-def escape_systemd_arg(value: str) -> str:
-    return (
-        value.replace("\\", "\\\\")
-        .replace('"', '\\"')
-        .replace("%", "%%")
-        .replace("$", "$$")
-    )
+def escape_systemd_quoted(value: str, *, expands_dollar: bool) -> str:
+    """Treść napisu w cudzysłowie dla pliku jednostki systemd.
+
+    Obie dyrektywy rozwijają specyfikatory (`%`) i znaki ucieczki C, ale `$` rozwija tylko
+    `ExecStart=` – w `Environment=` podwojony dolar zostałby w wartości dosłownie.
+    """
+    out = value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
+    if expands_dollar:
+        out = out.replace("$", "$$")
+    return out
 
 
 content = open(src, encoding="utf-8").read()
 out_lines: list[str] = []
 for line in content.splitlines():
     if line.startswith("ExecStart="):
-        out_lines.append(f'Environment="ASONE_BRIDGE_CONFIG={escape_systemd_arg(config_file)}"')
-        out_lines.append(f'ExecStart=/usr/bin/python3 "{escape_systemd_arg(bridge)}"')
+        env_value = escape_systemd_quoted(config_file, expands_dollar=False)
+        exec_arg = escape_systemd_quoted(bridge, expands_dollar=True)
+        out_lines.append(f'Environment="ASONE_BRIDGE_CONFIG={env_value}"')
+        out_lines.append(f'ExecStart=/usr/bin/python3 "{exec_arg}"')
     elif not line.startswith("Environment=\"ASONE_BRIDGE_CONFIG="):
         out_lines.append(line)
 

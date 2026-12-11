@@ -226,6 +226,9 @@ class AsOneBridgeServer(ThreadingHTTPServer):
 
 class BridgeRequestHandler(BaseHTTPRequestHandler):
     server: AsOneBridgeServer
+    # Limit czasu każdej operacji na gnieździe: niedokończone połączenie (także bez tokenu)
+    # nie zajmuje wątku mostka w nieskończoność.
+    timeout = 30
 
     def log_message(self, format: str, *args: Any) -> None:
         return
@@ -270,8 +273,12 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:
-        allowed, origin = self._allowed_origin()
-        if not allowed:
+        # Chrome i Brave nie dodają nagłówka Origin do GET z workera rozszerzenia, które ma
+        # host_permissions do mostka (test połączenia w Opcjach). Dla GET brak nagłówka jest więc
+        # dozwolony – dostęp i tak wymaga tokenu – a obca strona (Origin http(s)://…) dostaje 403.
+        # POST /open nadal wymaga Origin: chrome-extension://…
+        origin = self.headers.get("Origin")
+        if origin is not None and not origin.startswith("chrome-extension://"):
             self._send_json(403, {"ok": False, "error": "Niedozwolony nagłówek Origin"})
             return
         if not self._check_auth(origin):
@@ -412,6 +419,9 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
         try:
             self.server.spawner(cmd)
         except OSError as exc:
+            # AsOne nie wystartował, więc nikt nie dostał tych ścieżek – usuwamy zapisane pliki.
+            for p in saved_paths:
+                Path(p).unlink(missing_ok=True)
             self._send_json(500, {"ok": False, "error": f"Nie udało się uruchomić AsOne: {exc}"}, origin)
             return
 

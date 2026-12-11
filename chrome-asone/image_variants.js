@@ -2,6 +2,12 @@
   "use strict";
 
   const MAX_CANDIDATES_PER_IMAGE = 6;
+  // Ile miejsc na liście kandydatów należy się wariantom znalezionym na stronie (srcset,
+  // data-zoom-image…): to prawdziwe adresy, więc zgadywane adresy nie mogą ich wypchnąć.
+  const RESERVED_EXTRA_SLOTS = 2;
+
+  // Segment transformacji Cloudinary, np. „w_800,c_fill,q_auto”.
+  const CLOUDINARY_TRANSFORM_SEGMENT = /\b(?:w_|h_|c_|q_|f_|dpr_|ar_|g_)/i;
 
   const RESIZE_QUERY_PARAMS = new Set([
     "w",
@@ -149,6 +155,26 @@
     return false;
   }
 
+  // Cloudinary: /upload/w_800,c_fill/.../plik -> /upload/plik. Idziemy po segmentach ścieżki,
+  // bez wyrażenia z nawrotami (to było kwadratowe dla długich segmentów), a ostatni segment –
+  // nazwa pliku – zostaje zawsze.
+  function stripCloudinaryTransforms(path) {
+    const segs = path.split("/");
+    for (let i = 0; i < segs.length - 2; i += 1) {
+      if (segs[i].toLowerCase() !== "upload") {
+        continue;
+      }
+      let end = i + 1;
+      while (end < segs.length - 1 && CLOUDINARY_TRANSFORM_SEGMENT.test(segs[end])) {
+        end += 1;
+      }
+      if (end > i + 1) {
+        return [...segs.slice(0, i + 1), ...segs.slice(end)].join("/");
+      }
+    }
+    return path;
+  }
+
   function normalizeConservativeCdnPath(urlObj) {
     const out = new URL(urlObj.href);
     let path = out.pathname;
@@ -168,11 +194,7 @@
       path = path.replace(/^\/s\d+\/(.+)$/i, "/original/$1");
     }
 
-    // Cloudinary: /upload/w_800,c_fill,.../ -> /upload/
-    path = path.replace(
-      /(\/upload\/)(?:[^/]*\b(?:w_|h_|c_|q_|f_|dpr_|ar_|g_)[^/]*\/)+/i,
-      "$1"
-    );
+    path = stripCloudinaryTransforms(path);
 
     out.pathname = path;
     return out;
@@ -259,23 +281,30 @@
     }
 
     // 3. Cloudinary
-    pushIfDifferent(
-      p.replace(/(\/upload\/)(?:[^/]*\b(?:w_|h_|c_|q_|f_|dpr_|ar_|g_)[^/]*\/)+/i, "$1")
-    );
+    pushIfDifferent(stripCloudinaryTransforms(p));
 
-    // 4. WordPress / WooCommerce (-WxH.ext i -scaled.ext)
-    const wpSizeStripped = p.replace(/-\d{2,4}x\d{2,4}(\.[a-z0-9]{2,5})$/i, "$1");
-    pushIfDifferent(wpSizeStripped);
-    pushIfDifferent(wpSizeStripped.replace(/-scaled(\.[a-z0-9]{2,5})$/i, "$1"));
-    pushIfDifferent(p.replace(/-scaled(\.[a-z0-9]{2,5})$/i, "$1"));
+    // Przyrostki wymiarów obcinamy tylko tam, gdzie na pewno oznaczają miniaturę danej platformy.
+    // W dowolnej nazwie pliku (np. „posciel-160x200.webp”) to zwykle wymiar produktu, a adres bez
+    // przyrostka mógłby być zdjęciem innego produktu – i jako większy wygrałby w pickBestCandidate.
 
-    // 5. Shopify (_WxH.ext, _grande.ext, _crop_center.ext itp.)
-    pushIfDifferent(
-      p.replace(
-        /_(?:\d+x\d*|\d*x\d+|pico|icon|thumb|small|compact|medium|large|grande)(?:_crop_[a-z]+)?(\.[a-z0-9]{2,5})$/i,
-        "$1"
-      )
-    );
+    // 4. WordPress / WooCommerce (-WxH.ext i -scaled.ext) – tylko w /wp-content/uploads/
+    if (/\/wp-content\/uploads\//i.test(p)) {
+      const wpSizeStripped = p.replace(/-\d{2,4}x\d{2,4}(\.[a-z0-9]{2,5})$/i, "$1");
+      pushIfDifferent(wpSizeStripped);
+      pushIfDifferent(wpSizeStripped.replace(/-scaled(\.[a-z0-9]{2,5})$/i, "$1"));
+      pushIfDifferent(p.replace(/-scaled(\.[a-z0-9]{2,5})$/i, "$1"));
+    }
+
+    // 5. Shopify (_WxH.ext, _grande.ext, _crop_center.ext itp.) – tylko CDN Shopify
+    //    (cdn.shopify.com, *.myshopify.com i /cdn/shop/ sklepów na własnej domenie)
+    if (/(^|\.)(?:my)?shopify\.com$/i.test(urlObj.hostname) || /^\/cdn\/shop\//i.test(p)) {
+      pushIfDifferent(
+        p.replace(
+          /_(?:\d+x\d*|\d*x\d+|pico|icon|thumb|small|compact|medium|large|grande)(?:_crop_[a-z]+)?(\.[a-z0-9]{2,5})$/i,
+          "$1"
+        )
+      );
+    }
 
     // 6. PrestaShop (/123-home_default/pic.jpg -> /123/pic.jpg)
     pushIfDifferent(
@@ -292,7 +321,8 @@
     if (!rawUrl || typeof rawUrl !== "string") {
       return [];
     }
-    if (rawUrl.startsWith("data:")) {
+    // data: i blob: nie mają wariantów; blob: da się pobrać tylko w karcie, która go utworzyła.
+    if (rawUrl.startsWith("data:") || rawUrl.startsWith("blob:")) {
       return [rawUrl];
     }
 
@@ -301,25 +331,38 @@
       return [];
     }
     const normalizedOriginal = parsedOriginal.href;
+    const seen = new Set([normalizedOriginal]);
 
-    const candidates = [];
-    const seen = new Set();
-    const maxBeforeOriginal = MAX_CANDIDATES_PER_IMAGE - 1;
+    // Najpierw warianty znalezione na stronie – adres, który jest i tu, i wśród zgadywanych,
+    // liczy się jako znaleziony.
+    const extras = [];
+    if (Array.isArray(extraVariants)) {
+      const sortedExtras = extraVariants
+        .filter((u) => typeof u === "string" && !u.startsWith("data:"))
+        .sort((a, b) => {
+          const aResize = hasResizeQueryParams(a) ? 1 : 0;
+          const bResize = hasResizeQueryParams(b) ? 1 : 0;
+          if (aResize !== bResize) {
+            return aResize - bResize;
+          }
+          return extractSizeScore(b) - extractSizeScore(a);
+        });
+      for (const extra of sortedExtras) {
+        const parsed = safeParseHttpUrl(extra);
+        if (parsed && !seen.has(parsed.href)) {
+          seen.add(parsed.href);
+          extras.push(parsed.href);
+        }
+      }
+    }
 
+    const guesses = [];
     const addUpgrade = (candidateUrl) => {
       const parsed = safeParseHttpUrl(candidateUrl);
-      if (!parsed) {
-        return;
+      if (parsed && !seen.has(parsed.href)) {
+        seen.add(parsed.href);
+        guesses.push(parsed.href);
       }
-      const href = parsed.href;
-      if (href === normalizedOriginal || seen.has(href)) {
-        return;
-      }
-      if (candidates.length >= maxBeforeOriginal) {
-        return;
-      }
-      seen.add(href);
-      candidates.push(href);
     };
 
     const addUpgradesFor = (uStr, depth = 0) => {
@@ -357,34 +400,14 @@
 
     addUpgradesFor(normalizedOriginal, 0);
 
-    // Zawsze zachowujemy oryginalny URL jako gwarantowany punkt odniesienia.
-    seen.add(normalizedOriginal);
-    candidates.push(normalizedOriginal);
-
-    if (Array.isArray(extraVariants) && candidates.length < MAX_CANDIDATES_PER_IMAGE) {
-      const sortedExtras = [...extraVariants]
-        .filter((u) => typeof u === "string" && !u.startsWith("data:"))
-        .sort((a, b) => {
-          const aResize = hasResizeQueryParams(a) ? 1 : 0;
-          const bResize = hasResizeQueryParams(b) ? 1 : 0;
-          if (aResize !== bResize) {
-            return aResize - bResize;
-          }
-          return extractSizeScore(b) - extractSizeScore(a);
-        });
-      for (const extra of sortedExtras) {
-        if (candidates.length >= MAX_CANDIDATES_PER_IMAGE) {
-          break;
-        }
-        const parsed = safeParseHttpUrl(extra);
-        if (parsed && !seen.has(parsed.href)) {
-          seen.add(parsed.href);
-          candidates.push(parsed.href);
-        }
-      }
-    }
-
-    return candidates;
+    // Jedno miejsce zawsze dla oryginalnego URL-a (gwarantowany punkt odniesienia), do
+    // RESERVED_EXTRA_SLOTS dla wariantów ze strony, reszta dla zgadywanych; wolne miejsca
+    // po zgadywanych dostają kolejne warianty ze strony.
+    const slots = MAX_CANDIDATES_PER_IMAGE - 1;
+    const extraSlots = Math.min(extras.length, RESERVED_EXTRA_SLOTS);
+    const chosenGuesses = guesses.slice(0, slots - extraSlots);
+    const chosenExtras = extras.slice(0, slots - chosenGuesses.length);
+    return [...chosenGuesses, normalizedOriginal, ...chosenExtras];
   }
 
   function readUint16BE(bytes, offset) {
