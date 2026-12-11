@@ -5,9 +5,10 @@ ręcznie na stronie; plik lokalny, poza gitem). Dla każdej strony
 w `.cache/galeria/<nazwa>/`:
 
 - `strona.mhtml` – zrzut gotowej strony (DOM po wykonaniu skryptów i obrazy w jednym pliku). Robiony raz, przy
-  pierwszym uruchomieniu, z `--na-zywo` albo po zmianie adresu strony w liście (adres zrzutu: `adres.txt`); może
-  to też być plik z „Zapisz stronę jako → jeden plik” w przeglądarce (bez `adres.txt`; np. dla stron, które nie
-  wpuszczają przeglądarki bez okna);
+  pierwszym uruchomieniu, z `--na-zywo` albo po zmianie adresu strony w liście (adres zrzutu: `adres.txt`). Może
+  to też być plik z „Zapisz stronę jako → jeden plik” w przeglądarce (np. dla stron, które nie wpuszczają
+  przeglądarki bez okna): zrzut nowszy niż `adres.txt` albo bez niego jest używany taki, jaki jest, i nie jest
+  zastępowany bez `--na-zywo`;
 - `wynik.json` – to, co zwrócił `content.js` uruchomiony na zrzucie, tak jak robi to okienko dodatku;
 - `strona.png` – zrzut ekranu; zdjęcia uznane za galerię są w czerwonej ramce.
 
@@ -158,15 +159,26 @@ def capture(browser, url: str, target: Path) -> int | None:
             page.wait_for_timeout(700)
         page.evaluate(DROP_OVERLAYS)
         page.evaluate(KEEP_DATA_SCRIPTS)
+        status = response.status if response else None
+        if status is None or status >= 400:
+            raise CaptureError(f"HTTP {status}: zrzut nie zapisany")
         snapshot = context.new_cdp_session(page).send("Page.captureSnapshot", {"format": "mhtml"})["data"]
         # Najpierw do pliku tymczasowego: przerwany zapis nie zostawi niepełnego zrzutu pod właściwą nazwą.
         partial = target.with_name(target.name + ".czesc")
         partial.write_text(snapshot, encoding="utf-8")
+        # Znacznik na czas podmiany zrzutu i adresu: przerwanie między nimi wymusza nowy zrzut.
+        pending = target.parent / ".zapis-w-toku"
+        pending.touch()
         partial.replace(target)
         (target.parent / "adres.txt").write_text(url + "\n", encoding="utf-8")
-        return response.status if response else None
+        pending.unlink()
+        return status
     finally:
         context.close()
+
+
+class CaptureError(Exception):
+    """Strona nie dała się zapisać (np. odpowiedź z błędem HTTP) – poprzedni zrzut zostaje."""
 
 
 def check(browser, name: str, url: str, live: bool) -> dict:
@@ -179,8 +191,16 @@ def check(browser, name: str, url: str, live: bool) -> dict:
     for old in ("wynik.json", "strona.png"):
         (out / old).unlink(missing_ok=True)
     try:
-        other_url = address.exists() and address.read_text(encoding="utf-8").strip() != url
-        if live or not snapshot.exists() or other_url:
+        interrupted = (out / ".zapis-w-toku").exists()
+        # Zrzut zapisany ręcznie w przeglądarce: bez adres.txt albo nowszy od niego.
+        manual = snapshot.exists() and not interrupted and (
+            not address.exists() or snapshot.stat().st_mtime_ns > address.stat().st_mtime_ns
+        )
+        if manual:
+            address.unlink(missing_ok=True)
+            summary["zrzut"] = "ręczny"
+        other_url = not manual and address.exists() and address.read_text(encoding="utf-8").strip() != url
+        if live or not snapshot.exists() or interrupted or other_url:
             summary["http"] = capture(browser, url, snapshot)
         context = new_context(browser, offline=True)
         try:
@@ -209,7 +229,7 @@ def check(browser, name: str, url: str, live: bool) -> dict:
             page.screenshot(path=str(out / "strona.png"), full_page=True, clip={"x": 0, "y": 0, **VIEWPORT, "height": 1600})
         finally:
             context.close()
-    except PlaywrightError as exc:
+    except (PlaywrightError, CaptureError) as exc:
         summary["blad"] = str(exc).splitlines()[0][:120]
     return summary
 

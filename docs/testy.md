@@ -54,7 +54,9 @@ tools/galeria/uruchom.sh --na-zywo nazwa    # zapis strony od nowa
 - **Kod wyjścia 1**, gdy liczba zdjęć różni się od podanej w liście albo strony nie dało się sprawdzić – wtedy
   wypisuje, które strony.
 - Strona, która nie wpuszcza przeglądarki bez okna: zapisz ją w swojej przeglądarce („Zapisz stronę jako →
-  jeden plik”, MHTML) jako `.cache/galeria/<nazwa>/strona.mhtml`.
+  jeden plik”, MHTML) jako `.cache/galeria/<nazwa>/strona.mhtml`. Taki zrzut (nowszy niż `adres.txt` albo bez
+  niego) jest używany, jaki jest, i zastępuje go tylko `--na-zywo`. Odpowiedź z błędem HTTP nigdy nie zastępuje
+  zrzutu.
 - Kontener widzi projekt tylko do odczytu, zapisuje wyłącznie w `.cache/galeria/`. Jedno sprawdzanie naraz.
 
 Zapis MHTML nie zawiera skryptów strony – tak jak dodatek, który widzi tylko DOM, nie zmienne strony.

@@ -84,7 +84,8 @@ Wymaga `Origin: chrome-extension://…` i `Content-Length` (najwyżej 128 MiB).
 
 AsOne z włączonym **Preferencje › Interfejs › Jedno okno programu** przekazuje zdjęcia i nazwę z nowego
 wywołania do działającego okna (IPC programu). Mostek potwierdza przekazanie do `asone`, nie ustawienie nazwy
-w edytorze.
+w edytorze. Starszy AsOne (do 0.1.36) nie zna `--name`: zdjęcia się otworzą, nazwa nie dotrze, a mostek i tak
+odpowie `ok`, bo nie czeka na wynik procesu.
 
 ## Praca nad mostkiem
 

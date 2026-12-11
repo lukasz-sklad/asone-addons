@@ -6,7 +6,8 @@ gotowe do dalszej pracy.
 
 ## Instalacja
 
-1. W AsOne włącz **Preferencje › Interfejs › Jedno okno programu**.
+1. W AsOne włącz **Preferencje › Interfejs › Jedno okno programu**. Przekazywanie nazwy produktu wymaga AsOne
+   nowszego niż 0.1.36.
 2. Uruchom `./bridge/install.sh`. Instaluje mały program pomocniczy, przez który dodatek przekazuje zdjęcia
    do AsOne (na razie tylko Linux), i wypisuje **token**.
 3. Otwórz `chrome://extensions` albo `brave://extensions`, włącz **Tryb programisty**, kliknij
@@ -21,7 +22,7 @@ gotowe do dalszej pracy.
   **Wyślij do AsOne — nazwa produktu**.
 - **Jedno zdjęcie:** kliknij zdjęcie prawym przyciskiem i wybierz **Wyślij obraz do AsOne**.
 
-Dodatek sam wybiera największą dostępną wersję każdego zdjęcia.
+Dodatek sprawdza też większe wersje każdego zdjęcia i wysyła największą, jaką znajdzie.
 
 ## Dokumentacja techniczna
 
