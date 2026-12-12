@@ -6,7 +6,7 @@ Manifest V3, bez zależności i bez kroku budowania – katalog ładuje się w p
 
 | Uprawnienie | Po co |
 |---|---|
-| `contextMenus` | pozycje „Wyślij obraz do AsOne” i „Wyślij do AsOne — nazwa produktu” |
+| `contextMenus` | pozycje „Otwórz obraz w AsOne” i `Wyślij do AsOne: "<zaznaczona nazwa>"` |
 | `activeTab`, `scripting` | wstrzyknięcie skryptów do karty, w której użytkownik otworzył okienko albo menu |
 | `storage` | ustawienia (`storage.local`) i nazwa produktu zapamiętana dla karty (`storage.session`) |
 | `host_permissions: http://127.0.0.1:47321/*` | połączenie z mostkiem |
@@ -24,7 +24,7 @@ Manifest V3, bez zależności i bez kroku budowania – katalog ładuje się w p
    `canonicalImageKey`), nie trafia do „Innych” – jego adresy dochodzą do wariantów zdjęcia galerii.
 4. Bez galerii: wszystkie obrazy strony. Obrazy mniejsze niż 150 px są ukryte (pole „Pokaż małe”), chyba że
    w grupie jest wariant o nieznanych wymiarach (`hasUnmeasured`) – np. pełny obraz z `data-zoom-image`.
-5. „Wyślij do AsOne”: prośba o dostęp do obcych domen (jeśli trzeba), potem komunikat `sendToAsOne`
+5. „Otwórz zaznaczone w AsOne”: prośba o dostęp do obcych domen (jeśli trzeba), potem komunikat `sendToAsOne`
    do workera z adresami i wariantami wybranych zdjęć.
 
 ### `content.js` – obrazy i nazwa ze strony
@@ -102,4 +102,4 @@ for n in 48 128; do rsvg-convert -w $n -h $n "$SVG" -o chrome-asone/icons/icon$n
 - Treści ze stron tylko przez `textContent` i API DOM – bez `innerHTML`.
 - Żadnych tokenów, adresów prywatnych serwerów ani adresów konkretnych sklepów w repozytorium.
 - Skrypty wstrzykiwane do karty nie wysyłają żądań same z siebie – pobieranie zaczyna się dopiero po kliknięciu
-  „Wyślij”, i tylko dla wybranych zdjęć.
+  „Otwórz zaznaczone w AsOne”, i tylko dla wybranych zdjęć.

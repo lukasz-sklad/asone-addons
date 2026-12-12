@@ -50,7 +50,7 @@ function visibleImages() {
 
 function updateSendButton() {
   const count = Array.from(selectedUrls).filter((u) => visibleImages().some((v) => v.url === u)).length;
-  sendSelectedBtn.textContent = `Wyślij zaznaczone (${count}) do AsOne`;
+  sendSelectedBtn.textContent = `Otwórz zaznaczone (${count}) w AsOne`;
   sendSelectedBtn.disabled = count === 0;
 }
 
