@@ -74,9 +74,11 @@ kolejności, gdy:
 
 ### 6. Większe wersje miniatur (`learnSizeSwaps`)
 
-Gdy jedno ujęcie ma dwa adresy różniące się tylko liczbą (np. `…_128.jpg` i `…_1024.jpg`), a klucz adresu ich nie
-łączy, ta zamiana (najwyżej 4 różne) jest proponowana miniaturom (bok < 300 px), których duża wersja nie jest
-wczytana na stronie. Zamiana dotyczy tylko ścieżki i parametrów adresu na tym samym serwerze – nigdy nazwy
+Gdy jedno ujęcie ma dwa adresy różniące się tylko znacznikiem rozmiaru, a klucz adresu ich nie łączy, ta zamiana
+(najwyżej 4 różne) jest proponowana miniaturom (bok < 300 px), których duża wersja nie jest wczytana na stronie.
+Znacznik to liczba albo dwie liczby z separatorem, większe w drugim adresie (`…_128.jpg` → `…_1024.jpg`,
+`…/galeria_100_100/…` → `…/galeria_500_500/…`), albo znacznik zaczynający się od separatora, którego w drugim
+adresie nie ma (`…/galeria_100_100/…` → `…/galeria/…`). Zamiana dotyczy tylko ścieżki i parametrów adresu na tym samym serwerze – nigdy nazwy
 serwera ani portu. Taki adres to tylko kandydat – `background.js` pobiera go i wybiera największy poprawny obraz.
 
 ## Ograniczenia

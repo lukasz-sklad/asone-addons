@@ -73,3 +73,21 @@ test("Zamiana rozmiaru nie zmienia serwera, portu ani loginu w adresie", () => {
   assert.equal(sizeSwap("https://cdn128.s.test/a_x.jpg", "https://cdn1024.s.test/a_x.jpg"), null);
   assert.equal(sizeSwap("https://s.test:8128/a_x.jpg", "https://s.test:9128/a_x.jpg"), null);
 });
+
+test("Zamiana rozmiaru: dwie liczby naraz i znacznik usunięty z adresu", () => {
+  const thumb = (n, size) => `https://s.test/obrazy/${size}/miniatury/12/345/lampa-stojaca-${n}.jpg`;
+  const twoNumbers = sizeSwap(thumb(1, "galeria_100_100"), thumb(1, "galeria_500_500"));
+  assert.ok(twoNumbers);
+  assert.equal(applySwap(thumb(2, "galeria_100_100"), twoNumbers.from, twoNumbers.to), thumb(2, "galeria_500_500"));
+  const removed = sizeSwap(thumb(1, "galeria_100_100"), thumb(1, "galeria"));
+  assert.ok(removed);
+  assert.equal(applySwap(thumb(2, "galeria_100_100"), removed.from, removed.to), thumb(2, "galeria"));
+  assert.ok(sizeSwap("https://s.test/p/a-800x600.jpg", "https://s.test/p/a-1600x1200.jpg"));
+  // Mniejsze, mieszane separatory, jedna liczba mniejsza, usunięcie bez separatora – bez zamiany.
+  assert.equal(sizeSwap(thumb(1, "galeria_500_500"), thumb(1, "galeria_100_100")), null);
+  assert.equal(sizeSwap(thumb(1, "galeria_100_100"), thumb(1, "galeria_500x500")), null);
+  assert.equal(sizeSwap("https://s.test/p/a-800x600.jpg", "https://s.test/p/a-1600x500.jpg"), null);
+  assert.equal(sizeSwap(thumb(1, "galeria100"), thumb(1, "galeria")), null);
+  // Pełny adres na miniaturę – nie.
+  assert.equal(sizeSwap(thumb(1, "galeria"), thumb(1, "galeria_100_100")), null);
+});
