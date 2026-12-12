@@ -346,8 +346,19 @@ sendSelectedBtn.addEventListener("click", async () => {
   if (res?.ok) {
     const suffix = res.upgradedCount > 0 ? " (wybrano większe wersje)" : "";
     // Mostek potwierdza zapis plików i uruchomienie AsOne, nie zakończony import w edytorze.
-    const skipped = res.failedCount > 0 ? `; nie udało się pobrać: ${res.failedCount}` : "";
-    setStatus(`Wysłano do AsOne: ${res.count} zdj.${suffix}${skipped}`, res.failedCount > 0 ? "err" : "ok");
+    // Wysłane zdjęcia odznaczamy, zaznaczone zostają tylko te, których nie udało się pobrać – ponowienie
+    // nie wyśle drugi raz tych, które już są w AsOne.
+    const failedUrls = Array.isArray(res.failedUrls) ? res.failedUrls : [];
+    if (failedUrls.length > 0) {
+      selectedUrls.clear();
+      for (const url of failedUrls) {
+        selectedUrls.add(url);
+      }
+      renderGallery();
+    }
+    const skipped =
+      failedUrls.length > 0 ? `; nie udało się pobrać: ${failedUrls.length} (zostały zaznaczone)` : "";
+    setStatus(`Wysłano do AsOne: ${res.count} zdj.${suffix}${skipped}`, failedUrls.length > 0 ? "err" : "ok");
   } else {
     setStatus(res?.error || "Nie udało się wysłać obrazów.", "err");
     if (res?.missingToken) {

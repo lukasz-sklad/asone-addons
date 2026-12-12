@@ -561,7 +561,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const downloaded = await mapWithConcurrency(rawItems, BATCH_CONCURRENCY, (item, idx) =>
         downloadBestImageVariant(tabId, item.url, item.variants, images.length + idx).catch(() => null)
       );
-      const failedCount = downloaded.filter((item) => !item).length;
+      const failedUrls = rawItems.filter((_, idx) => !downloaded[idx]).map((item) => item.url);
+      const failedCount = failedUrls.length;
       if (rawItems.length > 0 && failedCount === rawItems.length && images.length === 0) {
         throw new Error(
           rawItems.length === 1
@@ -607,7 +608,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       } else {
         flashBadge("!", "#c62828", `AsOne: ${res.error}`);
       }
-      return { ...res, upgradedCount, failedCount };
+      return { ...res, upgradedCount, failedCount, failedUrls };
     })()
       .then(sendResponse)
       .catch((err) => sendResponse({ ok: false, error: err.message }));
