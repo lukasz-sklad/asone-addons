@@ -83,6 +83,10 @@ test("Zamiana rozmiaru: dwie liczby naraz i znacznik usunięty z adresu", () => 
   assert.ok(removed);
   assert.equal(applySwap(thumb(2, "galeria_100_100"), removed.from, removed.to), thumb(2, "galeria"));
   assert.ok(sizeSwap("https://s.test/p/a-800x600.jpg", "https://s.test/p/a-1600x1200.jpg"));
+  // Cyfra na końcu nazwy katalogu nie należy do usuwanego znacznika.
+  const digitName = sizeSwap(thumb(1, "galeria1_100_100"), thumb(1, "galeria1"));
+  assert.ok(digitName);
+  assert.equal(applySwap(thumb(2, "galeria1_100_100"), digitName.from, digitName.to), thumb(2, "galeria1"));
   // Mniejsze, mieszane separatory, jedna liczba mniejsza, usunięcie bez separatora – bez zamiany.
   assert.equal(sizeSwap(thumb(1, "galeria_500_500"), thumb(1, "galeria_100_100")), null);
   assert.equal(sizeSwap(thumb(1, "galeria_100_100"), thumb(1, "galeria_500x500")), null);

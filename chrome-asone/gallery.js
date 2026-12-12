@@ -157,9 +157,12 @@
     while (p < x.length && x[p] === y[p]) p += 1;
     let s = 0;
     while (s < x.length - p && s < y.length - p && x[x.length - 1 - s] === y[y.length - 1 - s]) s += 1;
-    // Cyfry tuż przed różnicą należą do liczby (128 i 1024 mają wspólne „1”), tak samo tuż po niej.
-    while (p > 0 && /\d/.test(x[p - 1])) p -= 1;
-    while (s > 0 && /\d/.test(x[x.length - s])) s -= 1;
+    // Zamiana liczby: cyfry tuż przed różnicą należą do liczby (128 i 1024 mają wspólne „1”), tak samo tuż po
+    // niej. Usunięty znacznik (w dużym adresie nic w tym miejscu): cyfry przed nim należą do nazwy (galeria1_100_100).
+    if (p + s < y.length) {
+      while (p > 0 && /\d/.test(x[p - 1])) p -= 1;
+      while (s > 0 && /\d/.test(x[x.length - s])) s -= 1;
+    }
     const a = x.slice(p, x.length - s);
     const b = y.slice(p, y.length - s);
     if (!isBiggerSize(a, b)) return null;
