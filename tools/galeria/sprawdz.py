@@ -191,7 +191,12 @@ def check(browser, name: str, url: str, live: bool) -> dict:
     for old in ("wynik.json", "strona.png"):
         (out / old).unlink(missing_ok=True)
     try:
-        interrupted = (out / ".zapis-w-toku").exists()
+        # Przerwany zapis automatyczny: znacznik został. Zrzut nowszy niż znacznik zapisano potem ręcznie.
+        marker = out / ".zapis-w-toku"
+        interrupted = marker.exists()
+        if interrupted and snapshot.exists() and snapshot.stat().st_mtime_ns > marker.stat().st_mtime_ns:
+            marker.unlink()
+            interrupted = False
         # Zrzut zapisany ręcznie w przeglądarce: bez adres.txt albo nowszy od niego.
         manual = snapshot.exists() and not interrupted and (
             not address.exists() or snapshot.stat().st_mtime_ns > address.stat().st_mtime_ns

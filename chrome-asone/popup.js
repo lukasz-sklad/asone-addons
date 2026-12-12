@@ -346,7 +346,8 @@ sendSelectedBtn.addEventListener("click", async () => {
   if (res?.ok) {
     const suffix = res.upgradedCount > 0 ? " (wybrano większe wersje)" : "";
     // Mostek potwierdza zapis plików i uruchomienie AsOne, nie zakończony import w edytorze.
-    setStatus(`Wysłano do AsOne: ${res.count} zdj.${suffix}`, "ok");
+    const skipped = res.failedCount > 0 ? `; nie udało się pobrać: ${res.failedCount}` : "";
+    setStatus(`Wysłano do AsOne: ${res.count} zdj.${suffix}${skipped}`, res.failedCount > 0 ? "err" : "ok");
   } else {
     setStatus(res?.error || "Nie udało się wysłać obrazów.", "err");
     if (res?.missingToken) {

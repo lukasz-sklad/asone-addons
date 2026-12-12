@@ -556,13 +556,26 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         throw new Error(`Można wysłać maksymalnie ${MAX_IMAGES} obrazów naraz.`);
       }
 
+      // Zdjęcie, którego nie da się pobrać (żaden kandydat nie jest obrazem), nie zatrzymuje pozostałych –
+      // idą do AsOne, a odpowiedź podaje, ile pominięto. Gdy nie udało się żadne – błąd jak dotąd.
       const downloaded = await mapWithConcurrency(rawItems, BATCH_CONCURRENCY, (item, idx) =>
-        downloadBestImageVariant(tabId, item.url, item.variants, images.length + idx)
+        downloadBestImageVariant(tabId, item.url, item.variants, images.length + idx).catch(() => null)
       );
+      const failedCount = downloaded.filter((item) => !item).length;
+      if (rawItems.length > 0 && failedCount === rawItems.length && images.length === 0) {
+        throw new Error(
+          rawItems.length === 1
+            ? `Nie udało się pobrać obrazu: ${rawItems[0].url}`
+            : `Nie udało się pobrać żadnego z wybranych obrazów (${rawItems.length}).`
+        );
+      }
 
       let upgradedCount = 0;
       const seenChosenUrls = new Set();
       for (const item of downloaded) {
+        if (!item) {
+          continue;
+        }
         if (item.chosenUrl && seenChosenUrls.has(item.chosenUrl)) {
           continue;
         }
@@ -594,7 +607,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       } else {
         flashBadge("!", "#c62828", `AsOne: ${res.error}`);
       }
-      return { ...res, upgradedCount };
+      return { ...res, upgradedCount, failedCount };
     })()
       .then(sendResponse)
       .catch((err) => sendResponse({ ok: false, error: err.message }));
