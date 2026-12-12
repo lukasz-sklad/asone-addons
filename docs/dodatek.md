@@ -67,7 +67,9 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
   3. odrzucenie odpowiedzi bez obrazu (sygnatura bajtów), pustych i większych niż 64 MiB; limit 12 s na adres;
   4. wymiary z `parseImageInfo`, w razie potrzeby z `createImageBitmap`;
   5. wybór `pickBestCandidate`.
-  Dwa zdjęcia, które skończyły na tym samym adresie, idą raz. Potem `POST /open` do mostka.
+  Dwa zdjęcia, które skończyły na tym samym adresie, idą raz. Zdjęcie, którego nie da się pobrać, jest pomijane
+  (odpowiedź podaje `failedCount`, okienko pokazuje liczbę); gdy nie uda się żadne – błąd. Potem `POST /open`
+  do mostka.
 - **`testBridge`:** `GET /health` z ustawień (przycisk „Testuj połączenie”).
 - Wynik pokazuje plakietka na ikonie dodatku („OK” albo „!” z opisem błędu w podpowiedzi).
 
@@ -92,7 +94,7 @@ for n in 48 128; do rsvg-convert -w $n -h $n "$SVG" -o chrome-asone/icons/icon$n
 | `type` | Dane | Odpowiedź |
 |---|---|---|
 | `getTabName` | `tabId`, `tabUrl` | `{ name }` |
-| `sendToAsOne` | `name`, `tabId`, `tabUrl`, `items: [{ url, variants }]` | odpowiedź mostka i `upgradedCount` (ile zdjęć wysłano w większej wersji) |
+| `sendToAsOne` | `name`, `tabId`, `tabUrl`, `items: [{ url, variants }]` | odpowiedź mostka, `upgradedCount` (ile zdjęć wysłano w większej wersji) i `failedCount` (ile pominięto) |
 | `testBridge` | `bridgeUrl`, `token` | odpowiedź `GET /health` |
 
 ## Zasady w kodzie dodatku

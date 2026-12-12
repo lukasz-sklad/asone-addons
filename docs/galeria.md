@@ -76,7 +76,8 @@ kolejności, gdy:
 
 Gdy jedno ujęcie ma dwa adresy różniące się tylko liczbą (np. `…_128.jpg` i `…_1024.jpg`), a klucz adresu ich nie
 łączy, ta zamiana (najwyżej 4 różne) jest proponowana miniaturom (bok < 300 px), których duża wersja nie jest
-wczytana na stronie. Taki adres to tylko kandydat – `background.js` pobiera go i wybiera największy poprawny obraz.
+wczytana na stronie. Zamiana dotyczy tylko ścieżki i parametrów adresu na tym samym serwerze – nigdy nazwy
+serwera ani portu. Taki adres to tylko kandydat – `background.js` pobiera go i wybiera największy poprawny obraz.
 
 ## Ograniczenia
 

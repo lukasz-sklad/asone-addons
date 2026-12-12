@@ -506,11 +506,21 @@
      * istnieje i jest większy.
      */
     function learnSizeSwaps(items) {
+      const originOf = (url) => {
+        try {
+          return new URL(url).origin;
+        } catch {
+          return null;
+        }
+      };
+      // Zamiana tylko w ścieżce i parametrach, na tym samym serwerze: from/to bez nazwy serwera i portu.
       const swaps = new Map();
       for (const item of items) {
         for (const small of item.variants) {
           for (const big of item.variants) {
             if (small === big || keyOf(small) === keyOf(big)) continue;
+            const origin = originOf(small);
+            if (!origin || origin !== originOf(big)) continue;
             let p = 0;
             while (p < small.length && small[p] === big[p]) p += 1;
             let s = 0;
@@ -520,8 +530,8 @@
             while (s > 0 && /\d/.test(small[small.length - s])) s -= 1;
             const a = small.slice(p, small.length - s);
             const b = big.slice(p, big.length - s);
-            if (!/^\d{2,4}$/.test(a) || !/^\d{2,4}$/.test(b) || Number(b) <= Number(a)) continue;
-            const before = small.slice(Math.max(0, p - 10), p);
+            if (p <= origin.length || !/^\d{2,4}$/.test(a) || !/^\d{2,4}$/.test(b) || Number(b) <= Number(a)) continue;
+            const before = small.slice(Math.max(origin.length, p - 10), p);
             const after = small.slice(small.length - s, small.length - s + 6);
             if (before.length < 2 || !after) continue;
             swaps.set(before + a + after, before + b + after);
@@ -532,8 +542,10 @@
       for (const item of items) {
         if (item.maxSide >= 300) continue;
         for (const url of [...item.variants]) {
+          const origin = originOf(url);
+          if (!origin) continue;
           for (const [from, to] of swaps) {
-            const swapped = url.replace(from, to);
+            const swapped = origin + url.slice(origin.length).replace(from, to);
             if (swapped !== url && !item.variants.includes(swapped)) {
               item.variants.push(swapped);
               item.hasUnmeasured = true;
