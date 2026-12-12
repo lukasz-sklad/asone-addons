@@ -1,12 +1,13 @@
 "use strict";
 
 // Klucze ujęć z nazw plików (chrome-asone/gallery.js: looseStem) – czy miniatura i duże zdjęcie tego samego
-// ujęcia dostają ten sam klucz, a różne zdjęcia różne. Wykrywanie galerii na stronach: tests/galeria/.
+// ujęcia dostają ten sam klucz, a różne zdjęcia różne – oraz zamiana rozmiaru w adresie (sizeSwap, applySwap).
+// Wykrywanie galerii na stronach: tests/galeria/.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../chrome-asone/gallery.js");
 
-const { looseStem } = globalThis.AsOneGallery;
+const { looseStem, sizeSwap, applySwap } = globalThis.AsOneGallery;
 const same = (a, b, shared) => assert.equal(looseStem(a, shared), looseStem(b, shared), `${a} ≠ ${b}`);
 const different = (a, b, shared) => assert.notEqual(looseStem(a, shared), looseStem(b, shared), `${a} = ${b}`);
 
@@ -39,4 +40,36 @@ test("Krótka albo ogólna nazwa – klucz z całej ścieżki", () => {
     "https://s.test/cf/f05b574186df4d59ad67b47a008e6944/thumbnails/thumbnail.jpg",
     "https://s.test/cf/1862ef2aa86df4d59ad67b47a008e6944/thumbnails/thumbnail.jpg"
   );
+});
+
+test("Zamiana rozmiaru: z pary miniatura–duże zdjęcie na inne miniatury", () => {
+  const swap = sizeSwap("https://s.test/p/kubek-a1_thumbnail_128.jpg", "https://s.test/p/kubek-a1_thumbnail_1024.jpg");
+  assert.ok(swap);
+  assert.equal(
+    applySwap("https://s.test/p/kubek-a2_thumbnail_128.jpg", swap.from, swap.to),
+    "https://s.test/p/kubek-a2_thumbnail_1024.jpg"
+  );
+  // Ten sam adres po zamianie albo bez pasującego wzorca – nic.
+  assert.equal(applySwap("https://s.test/p/kubek-a2.jpg", swap.from, swap.to), null);
+  // Mniejsza liczba w drugim adresie albo różnica nie w liczbie – brak zamiany.
+  assert.equal(sizeSwap("https://s.test/p/a_thumbnail_1024.jpg", "https://s.test/p/a_thumbnail_128.jpg"), null);
+  assert.equal(sizeSwap("https://s.test/p/a_small.jpg", "https://s.test/p/a_large.jpg"), null);
+});
+
+test("Zamiana rozmiaru nie zmienia serwera, portu ani loginu w adresie", () => {
+  const swap = sizeSwap("https://s.test/p/kubek_thumbnail_128.jpg", "https://s.test/p/kubek_thumbnail_1024.jpg");
+  // Login i hasło w adresie: origin nie jest początkiem adresu.
+  assert.equal(
+    applySwap("https://u:p@img.s.test/p/lampa_thumbnail_128.jpg", swap.from, swap.to),
+    "https://u:p@img.s.test/p/lampa_thumbnail_1024.jpg"
+  );
+  assert.equal(
+    applySwap("https://img.s.test:8443/p/lampa_thumbnail_128.jpg", swap.from, swap.to),
+    "https://img.s.test:8443/p/lampa_thumbnail_1024.jpg"
+  );
+  // Wzorzec pasujący tylko do nazwy serwera – bez zmiany.
+  assert.equal(applySwap("https://cdn128.s.test/a.jpg", "cdn128", "cdn1024"), null);
+  // Para z różnych serwerów (różnica w nazwie serwera) – brak zamiany.
+  assert.equal(sizeSwap("https://cdn128.s.test/a_x.jpg", "https://cdn1024.s.test/a_x.jpg"), null);
+  assert.equal(sizeSwap("https://s.test:8128/a_x.jpg", "https://s.test:9128/a_x.jpg"), null);
 });

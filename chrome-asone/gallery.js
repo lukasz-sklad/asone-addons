@@ -107,6 +107,58 @@
     return new Set([...dirsByName].filter(([, dirs]) => dirs.size > 1).map(([name]) => name));
   }
 
+  /**
+   * Adres podzielony na część z serwerem (protokół, login, serwer, port) i resztę: ścieżkę, parametry i kotwicę.
+   * Zamiany rozmiaru dotyczą tylko reszty – nazwa serwera i port nigdy się nie zmieniają.
+   */
+  function splitAtPath(url) {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return null;
+    }
+    const tail = parsed.pathname + parsed.search + parsed.hash;
+    if (!parsed.href.endsWith(tail)) return null;
+    return { origin: parsed.origin, head: parsed.href.slice(0, parsed.href.length - tail.length), tail };
+  }
+
+  /**
+   * Zamiana rozmiaru z pary adresów jednego ujęcia (np. …_thumbnail_128.jpg → …_thumbnail_1024.jpg): jedna
+   * liczba w ścieżce lub parametrach, większa w drugim adresie, z kontekstem przed i po niej. Null, gdy adresy
+   * różnią się czymś innym albo są na różnych serwerach.
+   */
+  function sizeSwap(smallUrl, bigUrl) {
+    const small = splitAtPath(smallUrl);
+    const big = splitAtPath(bigUrl);
+    if (!small || !big || small.head !== big.head) return null;
+    const [x, y] = [small.tail, big.tail];
+    let p = 0;
+    while (p < x.length && x[p] === y[p]) p += 1;
+    let s = 0;
+    while (s < x.length - p && s < y.length - p && x[x.length - 1 - s] === y[y.length - 1 - s]) s += 1;
+    // Cyfry tuż przed różnicą należą do liczby (128 i 1024 mają wspólne „1”), tak samo tuż po niej.
+    while (p > 0 && /\d/.test(x[p - 1])) p -= 1;
+    while (s > 0 && /\d/.test(x[x.length - s])) s -= 1;
+    const a = x.slice(p, x.length - s);
+    const b = y.slice(p, y.length - s);
+    if (!/^\d{2,4}$/.test(a) || !/^\d{2,4}$/.test(b) || Number(b) <= Number(a)) return null;
+    const before = x.slice(Math.max(0, p - 10), p);
+    const after = x.slice(x.length - s, x.length - s + 6);
+    if (before.length < 2 || !after) return null;
+    return { from: before + a + after, to: before + b + after };
+  }
+
+  /** Adres po zamianie w ścieżce i parametrach; null, gdy nic się nie zmienia albo zmieniłby się serwer. */
+  function applySwap(url, from, to) {
+    const parts = splitAtPath(url);
+    if (!parts) return null;
+    const swappedTail = parts.tail.replace(from, to);
+    if (swappedTail === parts.tail) return null;
+    const swapped = parts.head + swappedTail;
+    return splitAtPath(swapped)?.origin === parts.origin ? swapped : null;
+  }
+
   function create(helpers) {
     const { resolveUrl, bestFromSrcset, variantsHelper } = helpers;
     const keyOf = (url) => (variantsHelper ? variantsHelper.canonicalImageKey(url) : url);
@@ -506,35 +558,13 @@
      * istnieje i jest większy.
      */
     function learnSizeSwaps(items) {
-      const originOf = (url) => {
-        try {
-          return new URL(url).origin;
-        } catch {
-          return null;
-        }
-      };
-      // Zamiana tylko w ścieżce i parametrach, na tym samym serwerze: from/to bez nazwy serwera i portu.
       const swaps = new Map();
       for (const item of items) {
         for (const small of item.variants) {
           for (const big of item.variants) {
             if (small === big || keyOf(small) === keyOf(big)) continue;
-            const origin = originOf(small);
-            if (!origin || origin !== originOf(big)) continue;
-            let p = 0;
-            while (p < small.length && small[p] === big[p]) p += 1;
-            let s = 0;
-            while (s < small.length - p && s < big.length - p && small[small.length - 1 - s] === big[big.length - 1 - s]) s += 1;
-            // Cyfry tuż przed różnicą należą do liczby (128 i 1024 mają wspólne „1”), tak samo tuż po niej.
-            while (p > 0 && /\d/.test(small[p - 1])) p -= 1;
-            while (s > 0 && /\d/.test(small[small.length - s])) s -= 1;
-            const a = small.slice(p, small.length - s);
-            const b = big.slice(p, big.length - s);
-            if (p <= origin.length || !/^\d{2,4}$/.test(a) || !/^\d{2,4}$/.test(b) || Number(b) <= Number(a)) continue;
-            const before = small.slice(Math.max(origin.length, p - 10), p);
-            const after = small.slice(small.length - s, small.length - s + 6);
-            if (before.length < 2 || !after) continue;
-            swaps.set(before + a + after, before + b + after);
+            const swap = sizeSwap(small, big);
+            if (swap) swaps.set(swap.from, swap.to);
           }
         }
       }
@@ -542,11 +572,9 @@
       for (const item of items) {
         if (item.maxSide >= 300) continue;
         for (const url of [...item.variants]) {
-          const origin = originOf(url);
-          if (!origin) continue;
           for (const [from, to] of swaps) {
-            const swapped = origin + url.slice(origin.length).replace(from, to);
-            if (swapped !== url && !item.variants.includes(swapped)) {
+            const swapped = applySwap(url, from, to);
+            if (swapped && !item.variants.includes(swapped)) {
               item.variants.push(swapped);
               item.hasUnmeasured = true;
             }
@@ -608,5 +636,5 @@
     return { findProductGallery };
   }
 
-  globalThis.AsOneGallery = { create, looseStem };
+  globalThis.AsOneGallery = { create, looseStem, sizeSwap, applySwap };
 })();
