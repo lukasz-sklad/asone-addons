@@ -75,6 +75,18 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
 
 Adres mostka (domyślnie `http://127.0.0.1:47321`) i token, zapisywane w `storage.local`.
 
+### Ikony (`icons/`)
+
+Logo AsOne z repozytorium programu (`apps/asone/assets/icon/asone.svg`): 48 i 128 px pełne, 16 i 32 px bez
+wewnętrznej ramki i poświaty (w małym rozmiarze rozmywają napis). Odtworzenie po zmianie logo:
+
+```bash
+SVG=…/AsOne/apps/asone/assets/icon/asone.svg
+grep -v 'fill-opacity="0.10"\|stroke-opacity="0.25"' "$SVG" > /tmp/asone-maly.svg
+for n in 16 32; do rsvg-convert -w $n -h $n /tmp/asone-maly.svg -o chrome-asone/icons/icon$n.png; done
+for n in 48 128; do rsvg-convert -w $n -h $n "$SVG" -o chrome-asone/icons/icon$n.png; done
+```
+
 ## Komunikaty popup → worker
 
 | `type` | Dane | Odpowiedź |
