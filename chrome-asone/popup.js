@@ -346,18 +346,23 @@ sendSelectedBtn.addEventListener("click", async () => {
   if (res?.ok) {
     const suffix = res.upgradedCount > 0 ? " (wybrano większe wersje)" : "";
     // Mostek potwierdza zapis plików i uruchomienie AsOne, nie zakończony import w edytorze.
-    // Wysłane zdjęcia odznaczamy, zaznaczone zostają tylko te, których nie udało się pobrać – ponowienie
-    // nie wyśle drugi raz tych, które już są w AsOne.
+    // Przy wysyłce częściowej odznaczamy zdjęcia z tej wysyłki, które doszły – ponowienie nie wyśle ich
+    // drugi raz. Reszta zaznaczenia (także zmiany zrobione w trakcie wysyłki) zostaje bez zmian.
     const failedUrls = Array.isArray(res.failedUrls) ? res.failedUrls : [];
     if (failedUrls.length > 0) {
-      selectedUrls.clear();
-      for (const url of failedUrls) {
-        selectedUrls.add(url);
+      const failed = new Set(failedUrls);
+      for (const item of selectedItems) {
+        if (!failed.has(item.url)) {
+          selectedUrls.delete(item.url);
+        }
       }
       renderGallery();
     }
+    const allStillSelected = failedUrls.every((url) => selectedUrls.has(url));
     const skipped =
-      failedUrls.length > 0 ? `; nie udało się pobrać: ${failedUrls.length} (zostały zaznaczone)` : "";
+      failedUrls.length > 0
+        ? `; nie udało się pobrać: ${failedUrls.length}${allStillSelected ? " (zostały zaznaczone)" : ""}`
+        : "";
     setStatus(`Wysłano do AsOne: ${res.count} zdj.${suffix}${skipped}`, failedUrls.length > 0 ? "err" : "ok");
   } else {
     setStatus(res?.error || "Nie udało się wysłać obrazów.", "err");

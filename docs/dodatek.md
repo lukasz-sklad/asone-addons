@@ -68,8 +68,8 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
   4. wymiary z `parseImageInfo`, w razie potrzeby z `createImageBitmap`;
   5. wybór `pickBestCandidate`.
   Dwa zdjęcia, które skończyły na tym samym adresie, idą raz. Zdjęcie, którego nie da się pobrać, jest pomijane
-  (odpowiedź podaje `failedCount` i `failedUrls`; okienko zostawia zaznaczone tylko te zdjęcia, żeby ponowienie
-  nie wysłało drugi raz pozostałych); gdy nie uda się żadne – błąd. Potem `POST /open` do mostka.
+  (odpowiedź podaje `failedCount` i `failedUrls`; okienko odznacza zdjęcia z tej wysyłki, które doszły, żeby
+  ponowienie nie wysłało ich drugi raz); gdy nie uda się żadne – błąd. Potem `POST /open` do mostka.
 - **`testBridge`:** `GET /health` z ustawień (przycisk „Testuj połączenie”).
 - Wynik pokazuje plakietka na ikonie dodatku („OK” albo „!” z opisem błędu w podpowiedzi).
 
