@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Rozmiar w katalogu adresu: główne zdjęcie w …/galeria_500_500/… z linkiem do pełnego …/galeria/…, miniatury
+     tylko w …/galeria_100_100/…. Z pary dla pierwszego zdjęcia dodatek uczy się zamian (dwie liczby naraz
+     i usunięcie znacznika) i proponuje je pozostałym miniaturom.
+     galeria: 3
+     pierwsze: lampa-stojaca-1.jpg
+     warianty: /galeria/miniatury/12/345/lampa-stojaca-3.jpg
+     rozmiary: {"_100_100": [100, 100], "_500_500": [500, 500]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Lampa stojąca</title>
+<meta property="og:image" content="https://sklep.test/obrazy/galeria_500_500/miniatury/12/345/lampa-stojaca-1.jpg">
+<style>
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .glowne img { width: 500px; height: 500px; }
+  .miniatury { display: flex; gap: 8px; }
+  .miniatury img { width: 76px; height: 76px; }
+</style>
+</head>
+<body>
+<div class="produkt">
+  <div class="zdjecia">
+    <div class="glowne">
+      <a href="https://sklep.test/obrazy/galeria/miniatury/12/345/lampa-stojaca-1.jpg"><img src="https://sklep.test/obrazy/galeria_500_500/miniatury/12/345/lampa-stojaca-1.jpg" alt=""></a>
+    </div>
+    <div class="miniatury">
+      <button><img src="https://sklep.test/obrazy/galeria_100_100/miniatury/12/345/lampa-stojaca-1.jpg" alt=""></button>
+      <button><img src="https://sklep.test/obrazy/galeria_100_100/miniatury/12/345/lampa-stojaca-2.jpg" alt=""></button>
+      <button><img src="https://sklep.test/obrazy/galeria_100_100/miniatury/12/345/lampa-stojaca-3.jpg" alt=""></button>
+    </div>
+  </div>
+  <div class="opis">
+    <h1>Lampa stojąca z abażurem</h1>
+    <button class="add-to-cart">Do koszyka</button>
+  </div>
+</div>
+</body>
+</html>
