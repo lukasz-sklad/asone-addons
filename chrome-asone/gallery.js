@@ -123,10 +123,30 @@
     return { origin: parsed.origin, head: parsed.href.slice(0, parsed.href.length - tail.length), tail };
   }
 
+  // Znacznik rozmiaru w adresie: liczba albo dwie liczby z separatorem (128, 100_100, 800x600), z separatorem
+  // przed nim albo bez.
+  const SIZE_TOKEN = /^([_x-]?)(\d{2,4})(?:([_x-])(\d{2,4}))?$/;
+
   /**
-   * Zamiana rozmiaru z pary adresów jednego ujęcia (np. …_thumbnail_128.jpg → …_thumbnail_1024.jpg): jedna
-   * liczba w ścieżce lub parametrach, większa w drugim adresie, z kontekstem przed i po niej. Null, gdy adresy
-   * różnią się czymś innym albo są na różnych serwerach.
+   * Czy znacznik rozmiaru `b` z dużego adresu oznacza większe zdjęcie niż `a` z miniatury: te same separatory
+   * i liczby nie mniejsze, co najmniej jedna większa. Pusty `b` – adres bez znacznika (zwykle pełny rozmiar),
+   * tylko gdy znacznik miniatury zaczyna się od separatora (galeria_100_100 → galeria).
+   */
+  function isBiggerSize(a, b) {
+    const small = a.match(SIZE_TOKEN);
+    if (!small) return false;
+    if (b === "") return small[1] !== "";
+    const big = b.match(SIZE_TOKEN);
+    if (!big || small[1] !== big[1] || small[3] !== big[3]) return false;
+    const [smallSides, bigSides] = [small, big].map((m) => [m[2], m[4]].filter(Boolean).map(Number));
+    return smallSides.every((side, i) => bigSides[i] >= side) && bigSides.some((side, i) => side > smallSides[i]);
+  }
+
+  /**
+   * Zamiana rozmiaru z pary adresów jednego ujęcia (np. …_thumbnail_128.jpg → …_thumbnail_1024.jpg,
+   * …/galeria_100_100/… → …/galeria_500_500/… albo → …/galeria/…): znacznik rozmiaru w ścieżce lub parametrach,
+   * większy albo usunięty w drugim adresie, z kontekstem przed i po nim. Null, gdy adresy różnią się czymś innym
+   * albo są na różnych serwerach.
    */
   function sizeSwap(smallUrl, bigUrl) {
     const small = splitAtPath(smallUrl);
@@ -137,12 +157,15 @@
     while (p < x.length && x[p] === y[p]) p += 1;
     let s = 0;
     while (s < x.length - p && s < y.length - p && x[x.length - 1 - s] === y[y.length - 1 - s]) s += 1;
-    // Cyfry tuż przed różnicą należą do liczby (128 i 1024 mają wspólne „1”), tak samo tuż po niej.
-    while (p > 0 && /\d/.test(x[p - 1])) p -= 1;
-    while (s > 0 && /\d/.test(x[x.length - s])) s -= 1;
+    // Zamiana liczby: cyfry tuż przed różnicą należą do liczby (128 i 1024 mają wspólne „1”), tak samo tuż po
+    // niej. Usunięty znacznik (w dużym adresie nic w tym miejscu): cyfry przed nim należą do nazwy (galeria1_100_100).
+    if (p + s < y.length) {
+      while (p > 0 && /\d/.test(x[p - 1])) p -= 1;
+      while (s > 0 && /\d/.test(x[x.length - s])) s -= 1;
+    }
     const a = x.slice(p, x.length - s);
     const b = y.slice(p, y.length - s);
-    if (!/^\d{2,4}$/.test(a) || !/^\d{2,4}$/.test(b) || Number(b) <= Number(a)) return null;
+    if (!isBiggerSize(a, b)) return null;
     const before = x.slice(Math.max(0, p - 10), p);
     const after = x.slice(x.length - s, x.length - s + 6);
     if (before.length < 2 || !after) return null;
