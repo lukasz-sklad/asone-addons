@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "AsOne — Wyślij do AsOne",
+  "name": "AsOne — Otwórz w AsOne",
   "description": "Otwiera zaznaczone zdjęcia ze strony bezpośrednio w programie AsOne.",
   "version": "0.1.0",
   "permissions": [
@@ -20,7 +20,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Wyślij do AsOne",
+    "default_title": "Otwórz w AsOne",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

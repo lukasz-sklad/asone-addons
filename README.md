@@ -17,10 +17,10 @@ gotowe do dalszej pracy.
 ## Jak używać
 
 - **Zdjęcia produktu:** na stronie produktu kliknij ikonę dodatku. Zdjęcia produktu są już zaznaczone –
-  popraw wybór, jeśli trzeba, i kliknij **Wyślij do AsOne**. Pozostałe obrazy strony są niżej, zwinięte.
+  popraw wybór, jeśli trzeba, i kliknij **Otwórz zaznaczone w AsOne**. Pozostałe obrazy strony są niżej, zwinięte.
 - **Nazwa produktu:** zaznacz nazwę na stronie, kliknij prawym przyciskiem i wybierz
-  **Wyślij do AsOne — nazwa produktu**.
-- **Jedno zdjęcie:** kliknij zdjęcie prawym przyciskiem i wybierz **Wyślij obraz do AsOne**.
+  **Wyślij do AsOne: "…"**.
+- **Jedno zdjęcie:** kliknij zdjęcie prawym przyciskiem i wybierz **Otwórz obraz w AsOne**.
 
 Dodatek sprawdza też większe wersje każdego zdjęcia i wysyła największą, jaką znajdzie.
 

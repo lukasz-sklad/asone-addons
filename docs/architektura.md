@@ -34,7 +34,7 @@ strona sklepu ──(DOM)──▶ content.js + gallery.js ──▶ popup.js �
 5. Mostek sprawdza żądanie i format obrazów, zapisuje pliki i uruchamia `asone`. Działające okno AsOne przejmuje
    zdjęcia i nazwę przez własny kanał IPC programu.
 
-Menu kontekstowe („Wyślij obraz do AsOne”, „Wyślij do AsOne — nazwa produktu”) idą tą samą drogą od kroku 3.
+Menu kontekstowe („Otwórz obraz w AsOne” i `Wyślij do AsOne: "<zaznaczona nazwa>"`) idą tą samą drogą od kroku 3.
 
 ## Dlaczego mostek HTTP na `127.0.0.1`, a nie Native Messaging
 

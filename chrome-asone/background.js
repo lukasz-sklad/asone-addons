@@ -32,12 +32,12 @@ function ensureMenus() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_NAME,
-      title: 'Wyślij do AsOne — nazwa produktu: "%s"',
+      title: 'Wyślij do AsOne: "%s"',
       contexts: ["selection"],
     });
     chrome.contextMenus.create({
       id: MENU_IMAGE,
-      title: "Wyślij obraz do AsOne",
+      title: "Otwórz obraz w AsOne",
       contexts: ["image"],
     });
   });
@@ -175,7 +175,7 @@ function flashBadge(text, color, title) {
   }
   badgeTimer = setTimeout(() => {
     chrome.action.setBadgeText({ text: "" });
-    chrome.action.setTitle({ title: "Wyślij do AsOne" });
+    chrome.action.setTitle({ title: "Otwórz w AsOne" });
     badgeTimer = null;
   }, 2600);
 }
