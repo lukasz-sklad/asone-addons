@@ -251,11 +251,11 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_open_name_only(self) -> None:
-        status, payload, _ = self._req("POST", "/open", body={"name": "  Odkurzacz\nTHOMAS   Aqua  "})
+        status, payload, _ = self._req("POST", "/open", body={"name": "  Nazwa\nMARKA   Model  "})
         self.assertEqual(status, 200)
-        self.assertEqual(payload["name"], "Odkurzacz THOMAS Aqua")
+        self.assertEqual(payload["name"], "Nazwa MARKA Model")
         self.assertEqual(payload["count"], 0)
-        self.assertEqual(self.calls, [[str(self.fake_asone), "--name", "Odkurzacz THOMAS Aqua"]])
+        self.assertEqual(self.calls, [[str(self.fake_asone), "--name", "Nazwa MARKA Model"]])
 
     def test_open_name_and_image_with_traversal_protection(self) -> None:
         status, payload, _ = self._req(
