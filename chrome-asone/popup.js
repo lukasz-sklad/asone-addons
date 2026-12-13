@@ -449,12 +449,16 @@ function rememberPopupSize(size) {
   const storage = chrome.storage?.local;
   if (!storage) return;
   const saved = size ? storage.set({ [POPUP_SIZE_KEY]: size }) : storage.remove(POPUP_SIZE_KEY);
+  // Komunikat o rozmiarze nie zastępuje wyniku wysyłki: pojawia się tylko w pustej stopce, a udane
+  // ponowienie zdejmuje wyłącznie jego.
+  const ownStatus = () => !statusEl.textContent || statusEl.textContent === POPUP_SIZE_ERROR;
   saved.then(
-    // Udane ponowienie zdejmuje tylko własny komunikat o błędzie – komunikaty wysyłki zostają.
     () => {
       if (statusEl.textContent === POPUP_SIZE_ERROR) setStatus("");
     },
-    () => setStatus(POPUP_SIZE_ERROR, "err")
+    () => {
+      if (ownStatus()) setStatus(POPUP_SIZE_ERROR, "err");
+    }
   );
 }
 
