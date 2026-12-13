@@ -373,4 +373,16 @@ sendSelectedBtn.addEventListener("click", async () => {
   updateSendButton();
 });
 
+// Przy powiększeniu stron (np. 110 %) okienko bywa wyższe, niż przeglądarka pozwala (600 px), i przewijałoby
+// się całe. Wtedy jego wysokość dopasowuje się do widocznej części, a przewija się tylko galeria.
+function fitToPopup() {
+  document.body.style.maxHeight = "";
+  if (document.documentElement.scrollHeight > window.innerHeight) {
+    document.body.style.maxHeight = `${window.innerHeight}px`;
+  }
+}
+
+window.addEventListener("resize", fitToPopup);
+new ResizeObserver(fitToPopup).observe(document.body);
+
 init();
