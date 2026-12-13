@@ -1,14 +1,22 @@
 const DEFAULT_BRIDGE_URL = "http://127.0.0.1:47321";
+// AsOne czeka na decyzję w oknie do 2 minut – dodatek czeka chwilę dłużej.
+const PAIR_TIMEOUT_MS = 130_000;
 
 const urlInput = document.getElementById("bridge-url");
 const tokenInput = document.getElementById("token");
+const pairBtn = document.getElementById("pair");
 const saveBtn = document.getElementById("save");
 const testBtn = document.getElementById("test");
 const statusEl = document.getElementById("status");
+const advanced = document.getElementById("advanced");
 
 function setStatus(text, ok) {
   statusEl.textContent = text;
   statusEl.className = ok === true ? "ok" : ok === false ? "err" : "";
+}
+
+function bridgeUrlFromInput() {
+  return (urlInput.value || DEFAULT_BRIDGE_URL).trim().replace(/\/+$/, "");
 }
 
 async function load() {
@@ -21,28 +29,82 @@ async function load() {
 }
 
 async function save() {
-  const bridgeUrl = (urlInput.value || DEFAULT_BRIDGE_URL).trim().replace(/\/+$/, "");
+  const bridgeUrl = bridgeUrlFromInput();
   const token = tokenInput.value.trim();
   await chrome.storage.local.set({ bridgeUrl, token });
   setStatus("Zapisano ustawienia.", true);
   return { bridgeUrl, token };
 }
 
+// „Połącz z AsOne”: AsOne pyta w oknie, a po „Zezwól” odsyła token tylko dla tego dodatku. Zapytanie idzie
+// ze strony Opcji, nie z okienka dodatku – okienko zamyka się, gdy AsOne wysuwa się na wierzch.
+async function pair() {
+  const bridgeUrl = bridgeUrlFromInput();
+  const manifest = chrome.runtime.getManifest();
+  pairBtn.disabled = true;
+  setStatus("Czekam na zgodę w oknie AsOne…");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PAIR_TIMEOUT_MS);
+  let result;
+  try {
+    const response = await fetch(`${bridgeUrl}/pair`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        browser: AsOnePairing.browserName(navigator),
+        addon: manifest.name,
+        version: manifest.version,
+      }),
+      signal: controller.signal,
+    });
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
+    }
+    result = AsOnePairing.pairResult(response.status, data);
+  } catch (err) {
+    result = controller.signal.aborted
+      ? AsOnePairing.pairResult(408, { code: "timeout" })
+      : AsOnePairing.pairResult(0, null);
+  } finally {
+    clearTimeout(timer);
+    pairBtn.disabled = false;
+  }
+  if (result.token) {
+    await chrome.storage.local.set({ bridgeUrl, token: result.token });
+    tokenInput.value = result.token;
+  }
+  setStatus(result.message, result.ok);
+  if (result.manual) {
+    // AsOne 0.1.37 albo mostek: token tylko ręcznie.
+    advanced.open = true;
+    tokenInput.focus();
+  }
+}
+
+pairBtn.addEventListener("click", pair);
 saveBtn.addEventListener("click", save);
 
 testBtn.addEventListener("click", async () => {
-  const { bridgeUrl, token } = await save();
-  setStatus("Sprawdzam połączenie z mostkiem…");
+  // Otwarta część „Zaawansowane” – test z wpisanym adresem i tokenem (zapisanymi przed testem).
+  const { bridgeUrl, token } = advanced.open
+    ? await save()
+    : await chrome.storage.local.get({ bridgeUrl: DEFAULT_BRIDGE_URL, token: "" });
+  setStatus("Sprawdzam połączenie…");
   const res = await chrome.runtime.sendMessage({
     type: "testBridge",
     bridgeUrl,
     token,
   });
-  if (res?.ok) {
+  if (res?.ok && res.receiver === "asone") {
+    setStatus(`Połączenie działa – AsOne ${res.version || ""}.`.replace(" .", "."), true);
+  } else if (res?.ok) {
     const binInfo = res.asone_found
       ? `znaleziono AsOne (${res.asone_bin})`
       : "uwaga: nie znaleziono pliku wykonywalnego `asone`";
-    setStatus(`Połączenie działa — ${binInfo}.`, res.asone_found);
+    setStatus(`Połączenie z mostkiem działa — ${binInfo}.`, res.asone_found);
   } else {
     setStatus(res?.error || "Błąd połączenia.", false);
   }

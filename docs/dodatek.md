@@ -9,7 +9,7 @@ Manifest V3, bez zależności i bez kroku budowania – katalog ładuje się w p
 | `contextMenus` | pozycje „Otwórz obraz w AsOne” i `Wyślij do AsOne: "<zaznaczona nazwa>"` |
 | `activeTab`, `scripting` | wstrzyknięcie skryptów do karty, w której użytkownik otworzył okienko albo menu |
 | `storage` | ustawienia (`storage.local`) i nazwa produktu zapamiętana dla karty (`storage.session`) |
-| `host_permissions: http://127.0.0.1:47321/*` | połączenie z mostkiem |
+| `host_permissions: http://127.0.0.1:47321/*` | połączenie z AsOne albo z mostkiem (ten sam adres) |
 | `optional_host_permissions: http(s)://*/*` | pobieranie zdjęć z innego serwera niż strona; prośba pojawia się przy wysyłce, tylko dla potrzebnych domen |
 
 ## Pliki i ich zadania
@@ -75,7 +75,18 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
 
 ### `options.js` – ustawienia
 
-Adres mostka (domyślnie `http://127.0.0.1:47321`) i token, zapisywane w `storage.local`.
+- **„Połącz z AsOne”:** `POST /pair` ze strony Opcji z `{ browser, addon, version }` (nazwa przeglądarki
+  z `pairing.js`: `navigator.brave`, potem `navigator.userAgentData.brands`). AsOne pyta w swoim oknie i czeka
+  na decyzję do 2 minut; po „Zezwól” odsyła token tylko dla tego dodatku, który trafia do `storage.local`.
+  Zapytanie idzie ze strony Opcji, a nie z okienka – okienko dodatku zamyka się, gdy AsOne wysuwa się na
+  wierzch. Zamknięcie Opcji zamyka też pytanie w AsOne.
+- Odmowy mają pole `code` (`rejected`, `busy`, `cooldown`, `timeout`, `stopped`) – `pairResult` zamienia je
+  na komunikat. Mostek i AsOne 0.1.37 nie znają `/pair` (403 albo 404 bez `code`) – wtedy Opcje same
+  otwierają część „Zaawansowane” i podpowiadają, skąd wziąć token.
+- **Zaawansowane:** adres (domyślnie `http://127.0.0.1:47321`) i token wpisywane ręcznie – dla mostka i AsOne 0.1.37.
+- **„Testuj połączenie”:** `GET /health`; AsOne odpowiada `receiver: "asone"` i swoją wersją.
+- Token, który przestał działać (403, np. dodatek usunięty z listy w AsOne), otwiera Opcje, żeby połączyć
+  dodatek ponownie.
 
 ### Ikony (`icons/`)
 
@@ -95,7 +106,7 @@ for n in 48 128; do rsvg-convert -w $n -h $n "$SVG" -o chrome-asone/icons/icon$n
 |---|---|---|
 | `getTabName` | `tabId`, `tabUrl` | `{ name }` |
 | `sendToAsOne` | `name`, `tabId`, `tabUrl`, `items: [{ url, variants }]` | odpowiedź mostka, `upgradedCount` (ile zdjęć wysłano w większej wersji), `failedCount` i `failedUrls` (pominięte) |
-| `testBridge` | `bridgeUrl`, `token` | odpowiedź `GET /health` |
+| `testBridge` | `bridgeUrl`, `token` | odpowiedź `GET /health` (AsOne albo mostek) |
 
 ## Zasady w kodzie dodatku
 

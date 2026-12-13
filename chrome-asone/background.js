@@ -186,7 +186,7 @@ async function callBridge(path, method, payload, overrides = {}) {
     return {
       ok: false,
       missingToken: true,
-      error: "Brak tokenu mostka. Wklej go w Opcjach dodatku.",
+      error: "Dodatek nie jest połączony z AsOne – w Opcjach kliknij „Połącz z AsOne”.",
     };
   }
   let response;
@@ -202,7 +202,9 @@ async function callBridge(path, method, payload, overrides = {}) {
   } catch (err) {
     return {
       ok: false,
-      error: `Brak połączenia z mostkiem (${bridgeUrl}). Sprawdź usługę asone-bridge: ${err.message}`,
+      error:
+        `Brak połączenia z AsOne (${bridgeUrl}). Włącz w AsOne: Preferencje › Dodatki przeglądarki › ` +
+        `„Odbieraj zdjęcia z przeglądarki” (albo uruchom mostek asone-bridge). ${err.message}`,
     };
   }
   let data = {};
@@ -215,6 +217,8 @@ async function callBridge(path, method, payload, overrides = {}) {
     return {
       ok: false,
       status: response.status,
+      // 403: token nie działa (np. dodatek usunięto z listy w AsOne) – okienko otwiera Opcje do połączenia.
+      missingToken: response.status === 403,
       error: data.error || `Błąd HTTP ${response.status}`,
     };
   }
