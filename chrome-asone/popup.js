@@ -442,12 +442,20 @@ resizeGrip.addEventListener("pointermove", (event) => {
   applyPopupSize(resizeStart.chosen);
 });
 
+const POPUP_SIZE_ERROR = "Nie udało się zapamiętać rozmiaru okienka – spróbuj jeszcze raz.";
+
 /** Zapamiętuje rozmiar wybrany przeciągnięciem (nie ten, do którego przycięła go chwilowo przeglądarka). */
 function rememberPopupSize(size) {
   const storage = chrome.storage?.local;
   if (!storage) return;
   const saved = size ? storage.set({ [POPUP_SIZE_KEY]: size }) : storage.remove(POPUP_SIZE_KEY);
-  saved.catch(() => setStatus("Nie udało się zapamiętać rozmiaru okienka – spróbuj jeszcze raz.", "err"));
+  saved.then(
+    // Udane ponowienie zdejmuje tylko własny komunikat o błędzie – komunikaty wysyłki zostają.
+    () => {
+      if (statusEl.textContent === POPUP_SIZE_ERROR) setStatus("");
+    },
+    () => setStatus(POPUP_SIZE_ERROR, "err")
+  );
 }
 
 function finishResize() {
