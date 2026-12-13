@@ -431,21 +431,31 @@ resizeGrip.addEventListener("pointerdown", (event) => {
   resizeGrip.setPointerCapture(event.pointerId);
   // Współrzędne ekranu: przeglądarka może trzymać okienko przy ikonie dodatku i poszerzać je w lewo –
   // rozmiar zależy wtedy tylko od przesunięcia myszy, nie od położenia uchwytu.
-  resizeStart = { x: event.screenX, y: event.screenY, ...currentPopupSize() };
+  resizeStart = { x: event.screenX, y: event.screenY, ...currentPopupSize(), chosen: null };
 });
 
 resizeGrip.addEventListener("pointermove", (event) => {
   if (!resizeStart) return;
   const width = resizeStart.width + event.screenX - resizeStart.x;
   const height = resizeStart.height + event.screenY - resizeStart.y;
-  applyPopupSize(clampSize(width, height));
+  resizeStart.chosen = clampSize(width, height);
+  applyPopupSize(resizeStart.chosen);
 });
+
+/** Zapamiętuje rozmiar wybrany przeciągnięciem (nie ten, do którego przycięła go chwilowo przeglądarka). */
+function rememberPopupSize(size) {
+  const storage = chrome.storage?.local;
+  if (!storage) return;
+  const saved = size ? storage.set({ [POPUP_SIZE_KEY]: size }) : storage.remove(POPUP_SIZE_KEY);
+  saved.catch(() => setStatus("Nie udało się zapamiętać rozmiaru okienka – spróbuj jeszcze raz.", "err"));
+}
 
 function finishResize() {
   if (!resizeStart) return;
+  const { chosen } = resizeStart;
   resizeStart = null;
-  const { width, height } = currentPopupSize();
-  chrome.storage?.local.set({ [POPUP_SIZE_KEY]: clampSize(width, height) }).catch(() => {});
+  // Samo kliknięcie (bez przeciągnięcia) niczego nie zapisuje.
+  if (chosen) rememberPopupSize(chosen);
 }
 
 resizeGrip.addEventListener("pointerup", finishResize);
@@ -454,7 +464,7 @@ resizeGrip.addEventListener("lostpointercapture", finishResize);
 resizeGrip.addEventListener("dblclick", () => {
   resizeStart = null;
   applyPopupSize(null);
-  chrome.storage?.local.remove(POPUP_SIZE_KEY).catch(() => {});
+  rememberPopupSize(null);
 });
 
 chrome.storage?.local
