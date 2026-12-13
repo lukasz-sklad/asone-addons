@@ -33,22 +33,20 @@
       </div>
     </section>
 
-    <section class="toolbar">
-      <label class="checkbox-label">
-        <input id="show-small" type="checkbox" />
-        Pokaż małe (&lt; 150 px)
-      </label>
-      <div class="toolbar-btns">
-        <button id="select-all" class="link-btn" type="button">Wszystkie</button>
-        <span>·</span>
-        <button id="select-none" class="link-btn" type="button">Odznacz</button>
-      </div>
-    </section>
-
     <main id="gallery" class="gallery"></main>
 
     <footer class="footer">
       <div id="status" class="status" role="status"></div>
+      <div class="footer-tools">
+        <label class="checkbox-label">
+          <input id="show-small" type="checkbox" />
+          Pokaż małe (&lt; 150 px)
+        </label>
+        <span aria-hidden="true">·</span>
+        <button id="select-all" class="link-btn" type="button">Wszystkie</button>
+        <span aria-hidden="true">·</span>
+        <button id="select-none" class="link-btn" type="button">Odznacz</button>
+      </div>
     </footer>
     <div
       id="resize-grip"
