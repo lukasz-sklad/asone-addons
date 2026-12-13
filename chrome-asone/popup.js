@@ -373,16 +373,98 @@ sendSelectedBtn.addEventListener("click", async () => {
   updateSendButton();
 });
 
-// Przy powiększeniu stron (np. 110 %) okienko bywa wyższe, niż przeglądarka pozwala (600 px), i przewijałoby
-// się całe. Wtedy jego wysokość dopasowuje się do widocznej części, a przewija się tylko galeria.
+// Przy powiększeniu stron (np. 110 %) albo rozciągniętym okienku bywa ono większe, niż przeglądarka pozwala
+// (800 × 600 px), i przewijałoby się całe. Wtedy dopasowuje się do widocznej części, a przewija się tylko galeria.
 function fitToPopup() {
-  document.body.style.maxHeight = "";
-  if (document.documentElement.scrollHeight > window.innerHeight) {
-    document.body.style.maxHeight = `${window.innerHeight}px`;
+  const style = document.body.style;
+  style.maxWidth = "";
+  style.maxHeight = "";
+  const page = document.documentElement;
+  if (page.scrollHeight > window.innerHeight) {
+    style.maxHeight = `${window.innerHeight}px`;
+  }
+  if (page.scrollWidth > window.innerWidth) {
+    style.maxWidth = `${window.innerWidth}px`;
   }
 }
 
 window.addEventListener("resize", fitToPopup);
 new ResizeObserver(fitToPopup).observe(document.body);
+
+// Rozciąganie okienka za prawy dolny róg: w prawo i w dół – większe. Rozmiar jest zapamiętany, dwuklik
+// przywraca domyślny. Więcej niż 800 × 600 px przeglądarka i tak nie pokaże.
+const POPUP_SIZE_KEY = "popupSize";
+const POPUP_MIN = { width: 420, height: 360 };
+const POPUP_MAX = { width: 800, height: 600 };
+const resizeGrip = document.getElementById("resize-grip");
+let resizeStart = null;
+
+function clampSize(width, height) {
+  return {
+    width: Math.round(Math.min(POPUP_MAX.width, Math.max(POPUP_MIN.width, width))),
+    height: Math.round(Math.min(POPUP_MAX.height, Math.max(POPUP_MIN.height, height))),
+  };
+}
+
+function applyPopupSize(size) {
+  const style = document.body.style;
+  if (size) {
+    style.setProperty("--popup-width", `${size.width}px`);
+    style.setProperty("--popup-height", `${size.height}px`);
+    style.setProperty("--popup-max-height", "none");
+  } else {
+    style.removeProperty("--popup-width");
+    style.removeProperty("--popup-height");
+    style.removeProperty("--popup-max-height");
+  }
+  fitToPopup();
+}
+
+function currentPopupSize() {
+  const rect = document.body.getBoundingClientRect();
+  return { width: rect.width, height: rect.height };
+}
+
+resizeGrip.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  resizeGrip.setPointerCapture(event.pointerId);
+  // Współrzędne ekranu: przeglądarka może trzymać okienko przy ikonie dodatku i poszerzać je w lewo –
+  // rozmiar zależy wtedy tylko od przesunięcia myszy, nie od położenia uchwytu.
+  resizeStart = { x: event.screenX, y: event.screenY, ...currentPopupSize() };
+});
+
+resizeGrip.addEventListener("pointermove", (event) => {
+  if (!resizeStart) return;
+  const width = resizeStart.width + event.screenX - resizeStart.x;
+  const height = resizeStart.height + event.screenY - resizeStart.y;
+  applyPopupSize(clampSize(width, height));
+});
+
+function finishResize() {
+  if (!resizeStart) return;
+  resizeStart = null;
+  const { width, height } = currentPopupSize();
+  chrome.storage?.local.set({ [POPUP_SIZE_KEY]: clampSize(width, height) }).catch(() => {});
+}
+
+resizeGrip.addEventListener("pointerup", finishResize);
+resizeGrip.addEventListener("lostpointercapture", finishResize);
+
+resizeGrip.addEventListener("dblclick", () => {
+  resizeStart = null;
+  applyPopupSize(null);
+  chrome.storage?.local.remove(POPUP_SIZE_KEY).catch(() => {});
+});
+
+chrome.storage?.local
+  .get(POPUP_SIZE_KEY)
+  .then((data) => {
+    const size = data?.[POPUP_SIZE_KEY];
+    if (size && Number.isFinite(size.width) && Number.isFinite(size.height)) {
+      applyPopupSize(clampSize(size.width, size.height));
+    }
+  })
+  .catch(() => {});
 
 init();
