@@ -98,12 +98,12 @@ input[type="text"]:focus {
   flex: 1 1 auto;
 }
 
-.toolbar {
+/* „Pokaż małe · Wszystkie · Odznacz” w jednym wierszu. */
+.footer-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  padding: 7px 12px;
-  border-bottom: 1px solid var(--border);
+  gap: 6px;
   color: var(--text-dim);
   font-size: 12px;
 }
@@ -113,12 +113,6 @@ input[type="text"]:focus {
   align-items: center;
   gap: 6px;
   cursor: pointer;
-}
-
-.toolbar-btns {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .gallery {
@@ -206,20 +200,25 @@ input[type="text"]:focus {
   margin: 0;
 }
 
+/* Stopka: jeden niski wiersz z uchwytem rozciągania w prawym rogu; komunikat stanu nad nim tylko wtedy,
+   gdy jest co pokazać. */
 .footer {
-  padding: 10px 12px;
+  padding: 5px 22px 5px 12px;
   border-top: 1px solid var(--border);
   background: var(--surface);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .status {
   font-size: 12px;
-  min-height: 16px;
   color: var(--text-dim);
   word-break: break-word;
+}
+
+.status:empty {
+  display: none;
 }
 
 .status.ok {
@@ -296,7 +295,7 @@ input[type="text"]:focus {
   height: 16px;
   cursor: nwse-resize;
   touch-action: none;
-  opacity: 0.55;
+  opacity: 0.8;
   background: linear-gradient(
     135deg,
     transparent 0 50%,
