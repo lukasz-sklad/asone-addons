@@ -30,9 +30,13 @@ strona sklepu ──(DOM)──▶ content.js + gallery.js ──▶ popup.js �
 3. Worker (`background.js`) dla każdego zdjęcia buduje listę kandydatów (większe wersje adresu), pobiera je
    w karcie strony – z jej ciasteczkami, więc działają też sklepy i hurtownie za logowaniem – odczytuje
    wymiary z bajtów i wybiera największy poprawny obraz.
-4. Worker wysyła obrazy (base64) i nazwę do mostka: `POST /open`.
-5. Mostek sprawdza żądanie i format obrazów, zapisuje pliki i uruchamia `asone`. Działające okno AsOne przejmuje
-   zdjęcia i nazwę przez własny kanał IPC programu.
+4. Worker wysyła obrazy (base64) i nazwę pod `http://127.0.0.1:47321`: `POST /open`. Odbiera je otwarte okno
+   AsOne (Preferencje › Dodatki przeglądarki) albo mostek – oba mają to samo API.
+5. AsOne zapisuje zdjęcia i od razu je otwiera. Mostek sprawdza żądanie i format obrazów, zapisuje pliki
+   i uruchamia `asone`; działające okno AsOne przejmuje zdjęcia i nazwę przez własny kanał IPC programu.
+
+Token do AsOne dodatek dostaje przez parowanie: „Połącz z AsOne” w Opcjach (`POST /pair`), zgoda w oknie AsOne,
+osobny token dla każdego dodatku. Szczegóły odbiornika: `docs/integracje.md` w repozytorium AsOne.
 
 Menu kontekstowe („Otwórz obraz w AsOne” i `Wyślij do AsOne: "<zaznaczona nazwa>"`) idą tą samą drogą od kroku 3.
 

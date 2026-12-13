@@ -267,7 +267,7 @@ sendNameOnlyBtn.addEventListener("click", async () => {
   if (res?.ok) {
     setStatus(`Wysłano nazwę: „${res.name || name}”`, "ok");
   } else {
-    setStatus(res?.error || "Błąd połączenia z mostkiem.", "err");
+    setStatus(res?.error || "Błąd połączenia z AsOne.", "err");
     if (res?.missingToken) {
       chrome.runtime.openOptionsPage();
     }

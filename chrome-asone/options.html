@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AsOne — Ustawienia mostka</title>
+    <title>AsOne — Połączenie</title>
     <style>
       :root {
         color-scheme: dark;
@@ -66,14 +66,31 @@
         font: inherit;
         font-weight: 600;
       }
-      #save {
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .primary {
         background: var(--accent);
         color: #fff;
       }
-      #test {
+      .secondary {
         background: #2d3039;
         color: var(--text);
         border: 1px solid var(--border);
+      }
+      details {
+        margin-top: 22px;
+        border-top: 1px solid var(--border);
+        padding-top: 12px;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--dim);
+        font-weight: 600;
+      }
+      details p.hint {
+        margin: 10px 0 0;
       }
       #status {
         margin-top: 14px;
@@ -90,24 +107,34 @@
   </head>
   <body>
     <main>
-      <h1>Połączenie z lokalnym mostkiem AsOne</h1>
+      <h1>Połączenie z AsOne</h1>
       <p class="hint">
-        Uruchom <code>./bridge/install.sh</code> w katalogu repozytorium <code>asone-addons</code>,
-        a następnie wklej wygenerowany token z <code>~/.config/asone-bridge/config.json</code>.
+        W AsOne włącz <strong>Preferencje › Dodatki przeglądarki › „Odbieraj zdjęcia z przeglądarki”</strong>,
+        potem kliknij <strong>Połącz z AsOne</strong> i zezwól w oknie AsOne.
       </p>
-
-      <label for="bridge-url">Adres mostka</label>
-      <input id="bridge-url" type="url" placeholder="http://127.0.0.1:47321" />
-
-      <label for="token">Token (X-AsOne-Token)</label>
-      <input id="token" type="password" placeholder="Wklej token z install.sh" autocomplete="off" />
-
       <div class="row">
-        <button id="save" type="button">Zapisz</button>
-        <button id="test" type="button">Testuj połączenie</button>
+        <button id="pair" class="primary" type="button">Połącz z AsOne</button>
+        <button id="test" class="secondary" type="button">Testuj połączenie</button>
       </div>
       <div id="status" role="status"></div>
+      <details id="advanced">
+        <summary>Zaawansowane: adres i token ręcznie</summary>
+        <p class="hint">
+          Dla AsOne 0.1.37: skopiuj token z <strong>Preferencje › Dodatki przeglądarki</strong>.
+          Dla mostka <code>asone-bridge</code>, który przyjmuje zdjęcia także przy zamkniętym AsOne (na razie tylko
+          Linux): uruchom <code>./bridge/install.sh</code> z repozytorium <code>asone-addons</code> i wklej
+          wypisany token.
+        </p>
+        <label for="bridge-url">Adres</label>
+        <input id="bridge-url" type="url" placeholder="http://127.0.0.1:47321" />
+        <label for="token">Token (X-AsOne-Token)</label>
+        <input id="token" type="password" placeholder="Wklej token z AsOne 0.1.37 albo mostka" autocomplete="off" />
+        <div class="row">
+          <button id="save" class="secondary" type="button">Zapisz</button>
+        </div>
+      </details>
     </main>
+    <script src="pairing.js"></script>
     <script src="options.js"></script>
   </body>
 </html>

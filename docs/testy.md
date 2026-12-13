@@ -7,6 +7,7 @@
 | Mostek: API, token, `Origin`, formaty, ścieżki, zapis, uruchamianie `asone` | `python3 -m unittest discover -s bridge -v` | Python 3 |
 | Warianty adresów, klucze obrazów, odczyt wymiarów z bajtów | `node --test tests/test_image_variants.js` | Node 22+ |
 | Klucze ujęć z nazw plików (`looseStem`) | `node --test tests/test_gallery.js` | Node 22+ |
+| Nazwa przeglądarki i komunikaty parowania z AsOne | `node --test tests/test_pairing.js` | Node 22+ |
 | Rozpoznawanie galerii w Chromium | `tools/galeria/uruchom.sh --testy` | Podman |
 
 Testów galerii w Chromium nie trzeba uruchamiać w systemie: `uruchom.sh` buduje raz obraz kontenera

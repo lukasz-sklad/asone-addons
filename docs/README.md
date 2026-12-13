@@ -15,9 +15,10 @@ Dla osób, które rozwijają dodatek i mostek. Opis dla użytkowników jest w [R
 ```
 chrome-asone/          dodatek (Manifest V3), ładowany jako rozpakowany
   manifest.json
-  background.js        worker: menu kontekstowe, pobieranie obrazów, wybór wersji, wysyłka do mostka
+  background.js        worker: menu kontekstowe, pobieranie obrazów, wybór wersji, wysyłka do AsOne (albo mostka)
   popup.html/.js/.css  okienko pod ikoną dodatku
-  options.html/.js     ustawienia: adres mostka i token
+  options.html/.js     ustawienia: „Połącz z AsOne”, ręcznie adres i token (mostek)
+  pairing.js           nazwa przeglądarki i komunikaty parowania (`POST /pair`)
   content.js           skrypt wstrzykiwany do karty: obrazy strony i proponowana nazwa
   gallery.js           skrypt wstrzykiwany do karty: galeria produktu
   image_variants.js    adresy większych wersji, klucze obrazów, odczyt wymiarów z bajtów
@@ -36,7 +37,7 @@ tools/galeria/         sprawdzanie galerii w Chromium w kontenerze Podman
 
 ```bash
 python3 -m unittest discover -s bridge -v                   # mostek
-node --test tests/test_image_variants.js tests/test_gallery.js  # dodatek (Node)
+node --test tests/test_image_variants.js tests/test_gallery.js tests/test_pairing.js  # dodatek (Node)
 tools/galeria/uruchom.sh --testy                            # galeria w Chromium (Podman)
 ```
 
