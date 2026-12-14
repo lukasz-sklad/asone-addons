@@ -1,0 +1,222 @@
+:root {
+  color-scheme: dark;
+  --bg: #1c1d22;
+  --surface: #25272e;
+  --border: #383b46;
+  --text: #f0f1f4;
+  --text-dim: #9da3b4;
+  --accent: #4f8ef7;
+  --accent-hover: #649cf8;
+  --ok: #38b764;
+  --err: #e05d5d;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Strona okienka się nie przewija – tylko lista zdjęć. Gdy panel jest choć trochę niższy niż strona (np. zaokrąglenia
+   przy skalowaniu ekranu), pasek przewijania całej strony sięgałby do prawego dolnego rogu i zasłaniał uchwyt. */
+html,
+body {
+  overflow: hidden;
+}
+
+body {
+  margin: 0;
+  /* Rozmiar z uchwytu w prawym dolnym rogu (popup.js) – bez niego domyślny. */
+  width: var(--popup-width, 420px);
+  height: var(--popup-height, auto);
+  max-height: var(--popup-max-height, 580px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 system-ui, -apple-system, sans-serif;
+}
+
+.topbar,
+.footer {
+  padding: 10px 12px;
+  background: var(--surface);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+
+.name-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.name-box label {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 7px 9px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.images {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  /* Szersze okienko – więcej kolumn, kafelek zostaje tej samej wielkości (nazwa skrócona do 15 znaków). */
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  align-content: start;
+  gap: 8px;
+  padding: 10px 12px;
+  min-height: 120px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.tile:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.tile input {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+}
+
+.thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.thumb img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.caption,
+.size {
+  overflow: hidden;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.caption {
+  color: var(--text);
+}
+
+.size {
+  color: var(--text-dim);
+}
+
+.footer {
+  /* Z prawej miejsce na uchwyt rozciągania – nie zasłania przycisku wysyłki. */
+  padding-right: 22px;
+  border-top: 1px solid var(--border);
+}
+
+.status {
+  min-height: 18px;
+  margin-bottom: 8px;
+}
+
+.status.ok {
+  color: var(--ok);
+}
+
+.status.err {
+  color: var(--err);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.actions .primary-btn {
+  margin-left: auto;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.primary-btn {
+  padding: 7px 14px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.primary-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+}
+
+.resize-grip {
+  position: fixed;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0.8;
+  background: linear-gradient(
+    135deg,
+    transparent 0 50%,
+    var(--text-dim) 50% 57%,
+    transparent 57% 70%,
+    var(--text-dim) 70% 77%,
+    transparent 77%
+  );
+}
+
+.resize-grip:hover {
+  opacity: 1;
+}

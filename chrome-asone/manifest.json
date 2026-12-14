@@ -19,6 +19,7 @@
   "background": {
     "service_worker": "background.js",
     "scripts": [
+      "bridge_client.js",
       "image_variants.js",
       "permissions.js",
       "background.js"

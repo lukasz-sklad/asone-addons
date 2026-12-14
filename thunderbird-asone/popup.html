@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Otwórz w AsOne</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <strong>AsOne</strong>
+      <button id="open-options" class="link-btn" type="button">Połączenie z AsOne</button>
+    </header>
+    <div class="name-box">
+      <label for="product-name">Nazwa produktu (z tematu wiadomości)</label>
+      <input id="product-name" type="text" autocomplete="off" />
+    </div>
+    <main id="images" class="images"></main>
+    <footer class="footer">
+      <div id="status" class="status" role="status"></div>
+      <div class="actions">
+        <button id="select-all" class="link-btn" type="button">Wszystkie</button>
+        <button id="select-none" class="link-btn" type="button">Odznacz</button>
+        <button id="send" class="primary-btn" type="button" disabled>Wyślij do AsOne</button>
+      </div>
+    </footer>
+    <div
+      id="resize-grip"
+      class="resize-grip"
+      title="Przeciągnij, aby zmienić rozmiar okienka (dwuklik – pełna wysokość, drugi dwuklik – z powrotem)"
+    ></div>
+    <script src="attachments.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

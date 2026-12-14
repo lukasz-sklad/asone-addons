@@ -1,0 +1,19 @@
+# Thunderbird ESR bez okna, geckodriver i Selenium – do tests/thunderbird (budowany przez uruchom.sh).
+FROM docker.io/library/debian:12
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends thunderbird python3 python3-pip curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+# geckodriver z wydania Mozilli, sprawdzany sumą SHA-256. Thunderbirda sam nie uruchamia („not a Firefox
+# executable”) – test uruchamia go z Marionette, a geckodriver się podłącza (--connect-existing).
+ARG GECKODRIVER=0.37.1
+ARG TARGETARCH
+RUN case "${TARGETARCH:-amd64}" in \
+      amd64) arch=linux64; sum=e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e ;; \
+      arm64) arch=linux-aarch64; sum=8fd90b951422fbad5b56539fb344dff66eb3f986d615d8d6fde9f1f62dad610c ;; \
+      *) echo "brak geckodrivera dla ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/geckodriver.tar.gz \
+       "https://github.com/mozilla/geckodriver/releases/download/v${GECKODRIVER}/geckodriver-v${GECKODRIVER}-${arch}.tar.gz" \
+    && echo "${sum}  /tmp/geckodriver.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/geckodriver.tar.gz -C /usr/local/bin && rm /tmp/geckodriver.tar.gz
+RUN pip3 install --no-cache-dir --break-system-packages selenium==4.27.1

@@ -1,8 +1,9 @@
-# AsOne – dodatek do przeglądarki
+# AsOne – dodatki do przeglądarki i Thunderbirda
 
 Dodatek do Chrome, Brave i Firefoksa, którym zaznaczasz na stronie zdjęcia produktu i jego nazwę, a potem jednym kliknięciem
 wysyłasz je do programu [AsOne](https://github.com/LucasTerg/AsOne). Zdjęcia trafiają do otwartego okna AsOne,
-gotowe do dalszej pracy.
+gotowe do dalszej pracy. Osobny dodatek do Thunderbirda wysyła do AsOne zdjęcia z załączników wiadomości
+([niżej](#thunderbird)).
 
 ## Instalacja
 
@@ -41,6 +42,28 @@ tego samego adresu, więc działa tylko jedno z nich naraz: przed uruchomieniem 
 - **Jedno zdjęcie:** kliknij zdjęcie prawym przyciskiem i wybierz **Otwórz obraz w AsOne**.
 
 Dodatek sprawdza też większe wersje każdego zdjęcia i wysyła największą, jaką znajdzie.
+
+## Thunderbird
+
+Dodatek `thunderbird-asone/` wysyła do AsOne zdjęcia z otwartej wiadomości, a temat jako nazwę produktu.
+Potrzebny Thunderbird 140 lub nowszy i AsOne nowszy niż 0.1.37.
+
+1. Spakuj dodatek: `tools/thunderbird/spakuj.sh` (wypisze ścieżkę pliku `.xpi`).
+2. W Thunderbirdzie otwórz **Dodatki i motywy**, kliknij ⚙ › **Zainstaluj dodatek z pliku…** i wskaż ten plik.
+   Thunderbird nie wymaga podpisu dodatku, więc zostaje on zainstalowany na stałe.
+3. W AsOne włącz **Preferencje › Dodatki przeglądarki › Odbieraj zdjęcia z przeglądarki**, w Opcjach dodatku
+   kliknij **Połącz z AsOne**, a w oknie AsOne **Zezwól**. Na liście w AsOne dodatek jest jako „Thunderbird”.
+
+- **Zdjęcia z wiadomości:** w otwartej wiadomości kliknij przycisk **Otwórz w AsOne**. Zdjęcia z załączników (także
+  wklejone w treść) są zaznaczone, a nazwa pochodzi z tematu, bez „Re:” i „Fwd:”. Popraw wybór albo nazwę
+  i kliknij **Wyślij do AsOne**. Zdjęcia, które już wysłałeś z tej wiadomości, są odznaczone (do zamknięcia
+  Thunderbirda). Okienko powiększysz, przeciągając prawy dolny róg; dwuklik w róg rozciąga je na pełną wysokość,
+  kolejny przywraca poprzedni rozmiar.
+- **Wybrane załączniki:** kliknij załącznik (albo pasek wszystkich załączników) prawym przyciskiem i wybierz
+  **Otwórz w AsOne**.
+
+Dodatek wysyła tylko zdjęcia w formatach, które AsOne otwiera (JPEG, PNG, WebP, AVIF, TIFF, BMP). Pozostałe
+załączniki pomija.
 
 ## Dokumentacja techniczna
 

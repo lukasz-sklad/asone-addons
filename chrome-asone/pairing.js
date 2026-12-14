@@ -30,8 +30,13 @@
         return name;
       }
     }
-    // Firefox nie ma `userAgentData` – zostaje zwykły nagłówek przeglądarki.
-    if (/\bFirefox\//.test((nav && nav.userAgent) || "")) {
+    // Firefox i Thunderbird nie mają `userAgentData` – zostaje zwykły nagłówek przeglądarki. Thunderbird podaje
+    // „Thunderbird/153.9.0” bez „Firefox/”.
+    const userAgent = (nav && nav.userAgent) || "";
+    if (/\bThunderbird\//.test(userAgent)) {
+      return "Thunderbird";
+    }
+    if (/\bFirefox\//.test(userAgent)) {
       return "Firefox";
     }
     return "Chromium";
