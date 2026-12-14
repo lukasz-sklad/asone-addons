@@ -1,7 +1,8 @@
 """Dodatek w Firefoksie: wczytanie manifestu, „Połącz z AsOne”, test połączenia i galerie na stronach testowych.
 
 Firefox bez okna (Selenium i geckodriver) instaluje `chrome-asone/` jako dodatek tymczasowy. AsOne udaje mały
-serwer na 127.0.0.1:47321, a strony z `tests/galeria/strony/` są pod http://127.0.0.1:<port>/ zamiast
+serwer na losowym porcie 127.0.0.1 (adres w ustawieniach dodatku), więc zwykły dodatek, który wysyła do AsOne
+na 47321, nigdy do niego nie trafi. Strony z `tests/galeria/strony/` są pod http://127.0.0.1:<port>/ zamiast
 https://sklep.test/. Nic nie wychodzi do sieci.
 
 Okienka dodatku nie da się otworzyć z testu, więc test robi to samo co popup.js: z karty Opcji wstrzykuje
@@ -150,7 +151,8 @@ def serve(handler: type, port: int) -> ThreadingHTTPServer:
 class FirefoxTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.servers = [serve(Receiver, 47321), serve(Shop, 0)]
+        cls.servers = [serve(Receiver, 0), serve(Shop, 0)]
+        cls.receiver = f"http://127.0.0.1:{cls.servers[0].server_address[1]}"
         cls.shop = f"http://127.0.0.1:{cls.servers[1].server_address[1]}"
         options = Options()
         options.binary_location = program("FIREFOX", "firefox-esr", "firefox")
@@ -171,7 +173,8 @@ ExtensionPermissions.add(id, { permissions: [], origins }, WebExtensionPolicy.ge
   .then(() => done(true), (e) => done(String(e)));
 """,
                 ADDON_ID,
-                ["http://127.0.0.1/*"],  # Firefox nie rozróżnia tu portów
+                # Strony sklepu (Firefox nie rozróżnia tu portów) i domena ze zdjęciami, na którą zgoda już jest.
+                ["http://127.0.0.1/*", "https://juz-dozwolona.test/*"],
             )
             assert granted is True, granted
             cls.driver.execute_script(
@@ -183,6 +186,15 @@ ExtensionPermissions.add(id, { permissions: [], origins }, WebExtensionPolicy.ge
         cls.options_tab = next(h for h in cls.driver.window_handles if h != cls.shop_tab)
         cls.driver.switch_to.window(cls.options_tab)
         WebDriverWait(cls.driver, 10).until(lambda d: d.execute_script("return document.readyState") == "complete")
+        # Adres udawanego AsOne w ustawieniach dodatku; Opcje czytają go przy wczytaniu.
+        cls.driver.execute_async_script(
+            "const [url, done] = arguments; chrome.storage.local.set({ bridgeUrl: url }).then(() => done(true));",
+            cls.receiver,
+        )
+        cls.driver.refresh()
+        WebDriverWait(cls.driver, 10).until(
+            lambda d: d.find_element(By.ID, "bridge-url").get_attribute("value") == cls.receiver
+        )
 
     @classmethod
     def tearDownClass(cls):
@@ -206,6 +218,39 @@ ExtensionPermissions.add(id, { permissions: [], origins }, WebExtensionPolicy.ge
         with self.driver.context(self.driver.CONTEXT_CHROME):
             warnings = self.driver.execute_script("return WebExtensionPolicy.getByID(arguments[0]).extension.warnings;", ADDON_ID)
         self.assertEqual(warnings, [])
+
+    def test_pytanie_o_zgode_na_domene_zdjec(self):
+        """Prośba o dostęp do domeny ze zdjęciami w obsłudze kliknięcia – jak w okienku i w menu obrazu. W Firefoksie
+        `permissions.request` po pierwszym `await` kończy się błędem i pytanie się nie pokazuje."""
+        self.driver.execute_script(
+            "const s = document.createElement('script'); s.src = 'permissions.js'; document.head.append(s);"
+        )
+        WebDriverWait(self.driver, 5).until(lambda d: d.execute_script("return !!window.AsOnePermissions"))
+        self.driver.execute_script(
+            """
+window.__zgoda = {};
+for (const [id, url] of [["dana", "https://juz-dozwolona.test/a.jpg"], ["nowa", "https://nowa-domena.test/a.jpg"]]) {
+  const button = document.createElement("button");
+  button.id = `zgoda-${id}`;
+  button.addEventListener("click", () => {
+    AsOnePermissions.requestOrigins(chrome.permissions, [url], "https://sklep.test/").then((ok) => { window.__zgoda[id] = ok; });
+  });
+  document.body.append(button);
+}
+"""
+        )
+        # Zgoda dana wcześniej: od razu `true`, bez pytania.
+        self.driver.find_element(By.ID, "zgoda-dana").click()
+        WebDriverWait(self.driver, 5).until(lambda d: d.execute_script("return window.__zgoda.dana") is True)
+        # Nowa domena: Firefox pokazuje pytanie o zgodę.
+        self.driver.find_element(By.ID, "zgoda-nowa").click()
+        find = "gBrowser.browsers.map((b) => PopupNotifications.getNotification('addon-webext-permissions', b)).find(Boolean)"
+        with self.driver.context(self.driver.CONTEXT_CHROME):
+            WebDriverWait(self.driver, 5).until(lambda d: d.execute_script(f"return !!({find});"))
+        self.assertNotIn("nowa", self.driver.execute_script("return window.__zgoda"), "prośba czeka na odpowiedź")
+        with self.driver.context(self.driver.CONTEXT_CHROME):
+            self.driver.execute_script(f"({find}).remove();")  # zamknięte pytanie to odmowa
+        WebDriverWait(self.driver, 5).until(lambda d: d.execute_script("return window.__zgoda.nowa") is False)
 
     def test_polacz_z_asone(self):
         self.ext("await chrome.storage.local.set({ token: '' });")

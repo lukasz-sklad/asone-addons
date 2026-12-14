@@ -8,8 +8,9 @@
 | Warianty adresów, klucze obrazów, odczyt wymiarów z bajtów | `node --test tests/test_image_variants.js` | Node 22+ |
 | Klucze ujęć z nazw plików (`looseStem`) | `node --test tests/test_gallery.js` | Node 22+ |
 | Nazwa przeglądarki i komunikaty parowania z AsOne | `node --test tests/test_pairing.js` | Node 22+ |
+| Prośba o dostęp do domen ze zdjęciami (od razu, bez `await` przed nią) | `node --test tests/test_permissions.js` | Node 22+ |
 | Rozpoznawanie galerii w Chromium | `tools/galeria/uruchom.sh --testy` | Podman |
-| Dodatek w Firefoksie: manifest, „Połącz z AsOne”, galerie, wysyłka | `tools/firefox/uruchom.sh` | Podman |
+| Dodatek w Firefoksie: manifest, „Połącz z AsOne”, pytanie o zgodę, galerie, wysyłka | `tools/firefox/uruchom.sh` | Podman |
 
 Testów galerii w Chromium nie trzeba uruchamiać w systemie: `uruchom.sh` buduje raz obraz kontenera
 z Playwright i Chromium (`tools/galeria/Containerfile`) i uruchamia testy w nim, bez sieci. Z zainstalowanym
@@ -18,12 +19,11 @@ Playwright (`pip install playwright==1.66.0`, `python3 -m playwright install chr
 
 Test w Firefoksie (`tests/firefox/test_firefox.py`) instaluje `chrome-asone/` jako dodatek tymczasowy w Firefoksie
 ESR bez okna (Selenium i geckodriver; obraz kontenera z `tools/firefox/Containerfile`, bez sieci). Udaje AsOne na
-`127.0.0.1:47321` i sprawdza nagłówek `Origin` oraz nazwę przeglądarki przy parowaniu, a na stronach testowych
-galerii robi to samo co okienko dodatku. Z Firefoksem, geckodriverem i Selenium w systemie działa też
-`python3 -m unittest discover -s tests/firefox -v` (ścieżki programów w zmiennych `FIREFOX` i `GECKODRIVER`).
-Wtedy adres `127.0.0.1:47321` musi być wolny: wyłącz w AsOne „Odbieraj zdjęcia z przeglądarki” i zatrzymaj mostek
-(`systemctl --user stop asone-bridge.service`, po testach `systemctl --user start asone-bridge.service`).
-Kontener z `uruchom.sh` ma własną sieć, więc tam nie trzeba niczego wyłączać.
+losowym porcie `127.0.0.1` (adres trafia do ustawień dodatku), więc nie zajmuje 47321 i nie przechwyci zdjęć
+z dodatku w zwykłej przeglądarce. Sprawdza nagłówek `Origin` oraz nazwę przeglądarki przy parowaniu, pytanie
+o dostęp do domeny ze zdjęciami po kliknięciu, a na stronach testowych galerii robi to samo co okienko dodatku.
+Z Firefoksem, geckodriverem i Selenium w systemie działa też `python3 -m unittest discover -s tests/firefox -v`
+(ścieżki programów w zmiennych `FIREFOX` i `GECKODRIVER`).
 
 ### Strony testowe galerii (`tests/galeria/strony/`)
 
