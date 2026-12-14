@@ -16,6 +16,8 @@ test("nazwa przeglądarki do pytania w oknie AsOne", () => {
   assert.equal(browserName(undefined), "Chromium");
   const firefox = "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0";
   assert.equal(browserName({ userAgent: firefox }), "Firefox");
+  const thunderbird = "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Thunderbird/153.9.0";
+  assert.equal(browserName({ userAgent: thunderbird }), "Thunderbird");
   assert.equal(browserName({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0.0.0 Safari/537.36" }), "Chromium");
 });
 

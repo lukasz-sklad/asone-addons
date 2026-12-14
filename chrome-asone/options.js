@@ -135,10 +135,15 @@ async function pair() {
   }
 }
 
-pairBtn.addEventListener("click", pair);
-saveBtn.addEventListener("click", save);
+// Błąd zapisu ustawień (np. tokenu po zgodzie w AsOne) – komunikat zamiast „Czekam na zgodę…” bez końca.
+pairBtn.addEventListener("click", () => {
+  pair().catch((err) => setStatus(`Nie udało się zapisać ustawień dodatku: ${err.message}`, false));
+});
+saveBtn.addEventListener("click", () => {
+  save().catch((err) => setStatus(`Nie udało się zapisać ustawień dodatku: ${err.message}`, false));
+});
 
-testBtn.addEventListener("click", async () => {
+async function testConnection() {
   // Otwarta część „Zaawansowane” – test z wpisanym adresem i tokenem (zapisanymi przed testem).
   const { bridgeUrl, token } = advanced.open
     ? await save()
@@ -159,6 +164,11 @@ testBtn.addEventListener("click", async () => {
   } else {
     setStatus(res?.error || "Błąd połączenia.", false);
   }
+}
+
+// Błąd zapisu ustawień albo brak odpowiedzi tła – komunikat zamiast „Sprawdzam połączenie…” bez końca.
+testBtn.addEventListener("click", () => {
+  testConnection().catch((err) => setStatus(`Błąd połączenia: ${err.message}`, false));
 });
 
-load();
+load().catch((err) => setStatus(`Nie udało się wczytać ustawień dodatku: ${err.message}`, false));

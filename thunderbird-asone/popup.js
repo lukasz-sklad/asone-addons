@@ -1,0 +1,360 @@
+// Okienko przycisku przy wiadomości: zdjęcia z załączników otwartej wiadomości do zaznaczenia, nazwa produktu
+// z tematu i wysyłka przez tło (okienko zamyka się, gdy AsOne wysuwa się na wierzch – tło kończy wysyłkę).
+
+const nameInput = document.getElementById("product-name");
+const imagesEl = document.getElementById("images");
+const statusEl = document.getElementById("status");
+const sendBtn = document.getElementById("send");
+const items = [];
+let messageId = null;
+// W trakcie wysyłki przycisk zostaje zablokowany także po zmianie zaznaczenia – bez drugiej wysyłki tych samych zdjęć.
+let sending = false;
+
+function setStatus(text, ok) {
+  statusEl.textContent = text;
+  statusEl.className = ok === true ? "status ok" : ok === false ? "status err" : "status";
+}
+
+function selected() {
+  return items.filter((item) => item.checkbox.checked);
+}
+
+function updateSend() {
+  const count = selected().length;
+  sendBtn.disabled = count === 0 || sending;
+  sendBtn.textContent = count > 0 ? `Wyślij do AsOne (${count})` : "Wyślij do AsOne";
+}
+
+function sizeText(bytes) {
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} kB`;
+}
+
+// Kafelek z miniaturą. TIFF-a Thunderbird nie wyświetla – zamiast miniatury nazwa formatu.
+function addTile(attachment, file, format) {
+  const tile = document.createElement("label");
+  tile.className = "tile";
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = true;
+  checkbox.addEventListener("change", updateSend);
+  const thumb = document.createElement("div");
+  thumb.className = "thumb";
+  let url = null;
+  if (format === "tiff") {
+    thumb.textContent = "TIFF";
+  } else {
+    url = URL.createObjectURL(file);
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "";
+    thumb.append(img);
+  }
+  // Długa nazwa skrócona w środku (widać początek i rozszerzenie), pełna w podpowiedzi. Zdjęcie wklejone
+  // w treść bez nazwy – krótki podpis zamiast skracanego opisu.
+  const fileName = attachment.name || file.name;
+  const name = fileName || "zdjęcie z treści wiadomości";
+  const caption = document.createElement("span");
+  caption.className = "caption";
+  caption.textContent = fileName ? AsOneAttachments.shortName(fileName) : "z treści";
+  caption.title = name;
+  const size = document.createElement("span");
+  size.className = "size";
+  size.textContent = sizeText(file.size);
+  tile.title = name;
+  tile.append(checkbox, thumb, caption, size);
+  imagesEl.append(tile);
+  items.push({ partName: attachment.partName, checkbox, url });
+}
+
+async function load() {
+  const [tab] = await messenger.tabs.query({ active: true, currentWindow: true });
+  const list = tab ? await messenger.messageDisplay.getDisplayedMessages(tab.id) : null;
+  const messages = (list && list.messages) || [];
+  if (messages.length !== 1) {
+    setStatus(messages.length > 1 ? "Zaznacz jedną wiadomość." : "Otwórz wiadomość ze zdjęciami.", false);
+    return;
+  }
+  const message = messages[0];
+  messageId = message.id;
+  nameInput.value = AsOneAttachments.cleanSubject(message.subject);
+  setStatus("Wczytuję załączniki…");
+  const attachments = (await messenger.messages.listAttachments(message.id)).filter(AsOneAttachments.isImageCandidate);
+  for (const attachment of attachments) {
+    // Załącznik, którego nie da się odczytać, jest pomijany – pozostałe zostają do wysłania.
+    let file = null;
+    let format = null;
+    try {
+      file = await messenger.messages.getAttachmentFile(message.id, attachment.partName);
+      const head = await file.slice(0, AsOneAttachments.HEADER_BYTES).arrayBuffer();
+      format = AsOneAttachments.imageFormat(new Uint8Array(head));
+    } catch {
+      format = null;
+    }
+    if (format) {
+      addTile(attachment, file, format);
+    }
+  }
+  if (items.length === 0) {
+    setStatus("W tej wiadomości nie ma zdjęć, które AsOne otwiera.", false);
+  } else {
+    setStatus(`Zdjęcia w wiadomości: ${items.length}.`);
+    // Najpierw koniec wysyłki w tle (jeśli trwa), potem odznaczenie tego, co doszło – w odwrotnej kolejności
+    // zdjęcia z kończącej się właśnie wysyłki zostałyby zaznaczone.
+    await waitForBackgroundSend();
+    await uncheckSentBefore();
+  }
+  updateSend();
+}
+
+async function backgroundSending() {
+  try {
+    const state = await messenger.runtime.sendMessage({ type: "sendState", messageId });
+    return Boolean(state && state.sending);
+  } catch {
+    return false;
+  }
+}
+
+// Okienko otwarte ponownie w trakcie wysyłki (poprzednie zamknęło się, gdy AsOne wysunął się na wierzch): przycisk
+// jest zablokowany, dopóki tło wysyła.
+async function waitForBackgroundSend() {
+  sending = true;
+  updateSend();
+  let waited = false;
+  while (await backgroundSending()) {
+    waited = true;
+    setStatus("Trwa wysyłka zdjęć z tej wiadomości do AsOne…");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  sending = false;
+  if (waited) {
+    setStatus(`Zdjęcia w wiadomości: ${items.length}.`);
+  }
+}
+
+// Zdjęcia, które już doszły do AsOne z tej wiadomości (zapamiętane przez tło do zamknięcia Thunderbirda – okienko
+// mogło się zamknąć w trakcie wysyłki), są odznaczone. „Wszystkie” pozwala wysłać je jeszcze raz.
+async function uncheckSentBefore() {
+  let sentBefore = [];
+  try {
+    const key = `sentParts:${messageId}`;
+    sentBefore = (await messenger.storage.session.get(key))[key] || [];
+  } catch {
+    return;
+  }
+  const parts = new Set(sentBefore);
+  let unchecked = 0;
+  for (const item of items) {
+    if (parts.has(item.partName)) {
+      item.checkbox.checked = false;
+      unchecked += 1;
+    }
+  }
+  if (unchecked > 0) {
+    setStatus(
+      `Zdjęcia w wiadomości: ${items.length}. Już wysłane do AsOne: ${AsOneAttachments.photos(unchecked)} (odznaczone).`
+    );
+  }
+}
+
+sendBtn.addEventListener("click", async () => {
+  const partNames = selected().map((item) => item.partName);
+  if (partNames.length === 0 || messageId == null || sending) {
+    return;
+  }
+  sending = true;
+  updateSend();
+  setStatus("Wysyłam do AsOne…");
+  let res;
+  try {
+    res = await messenger.runtime.sendMessage({ type: "sendAttachments", messageId, partNames, name: nameInput.value });
+  } catch (err) {
+    res = { ok: false, error: err.message };
+  } finally {
+    sending = false;
+  }
+  if (res && res.ok) {
+    const skipped = res.skipped ? ` Pominięto: ${res.skipped}.` : "";
+    setStatus(`Wysłano do AsOne: ${AsOneAttachments.photos(res.sent)}.${skipped}`, true);
+  } else {
+    // Przy kilku zgłoszeniach część zdjęć mogła już dojść – odznaczone, żeby ponowienie nie wysłało ich drugi raz.
+    const sentParts = new Set((res && res.sentParts) || []);
+    for (const item of items) {
+      if (sentParts.has(item.partName)) {
+        item.checkbox.checked = false;
+      }
+    }
+    const partial = sentParts.size > 0 ? ` Doszło już: ${AsOneAttachments.photos(sentParts.size)} (odznaczone).` : "";
+    setStatus(`${(res && res.error) || "Błąd wysyłki do AsOne."}${partial}`, false);
+  }
+  updateSend();
+});
+
+document.getElementById("select-all").addEventListener("click", () => {
+  for (const item of items) {
+    item.checkbox.checked = true;
+  }
+  updateSend();
+});
+
+document.getElementById("select-none").addEventListener("click", () => {
+  for (const item of items) {
+    item.checkbox.checked = false;
+  }
+  updateSend();
+});
+
+document.getElementById("open-options").addEventListener("click", () => {
+  messenger.runtime.openOptionsPage();
+  window.close();
+});
+
+// Thunderbird sam dopasowuje panel do strony (do 800 × 600 px), ale z opóźnieniem. Strona dopasowuje się do panelu
+// tylko wtedy, gdy ten nie może urosnąć (np. brak miejsca na ekranie): po ustaniu zmian rozmiaru, i bez cofania
+// przycięcia – inaczej przycinałaby się do starego panelu, zanim Thunderbird go powiększy, a panel i strona
+// zmieniałyby rozmiar w kółko. Przewija się wtedy tylko lista zdjęć.
+const FIT_DELAY_MS = 250;
+let fitTimer = null;
+
+function fitToPopup() {
+  const style = document.body.style;
+  const rect = document.body.getBoundingClientRect();
+  if (rect.height > window.innerHeight + 1) {
+    style.maxHeight = `${window.innerHeight}px`;
+  }
+  if (rect.width > window.innerWidth + 1) {
+    style.maxWidth = `${window.innerWidth}px`;
+  }
+}
+
+function fitLater() {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(fitToPopup, FIT_DELAY_MS);
+}
+
+window.addEventListener("resize", fitLater);
+
+// Rozciąganie okienka za prawy dolny róg (rozmiar zapamiętany). Dwuklik w róg rozciąga je pionowo na pełną
+// wysokość, drugi dwuklik wraca do rozmiaru sprzed rozciągnięcia – także po zamknięciu i ponownym otwarciu
+// okienka, bo zapamiętany rozmiar rozciągniętego niesie poprzedni (`before`, `null` – domyślny).
+const POPUP_SIZE_KEY = "popupSize";
+const POPUP_MIN = { width: 360, height: 260 };
+const POPUP_MAX = { width: 800, height: 600 };
+const resizeGrip = document.getElementById("resize-grip");
+let resizeStart = null;
+let savedSize = null;
+
+function clampSize(width, height) {
+  return {
+    width: Math.round(Math.min(POPUP_MAX.width, Math.max(POPUP_MIN.width, width))),
+    height: Math.round(Math.min(POPUP_MAX.height, Math.max(POPUP_MIN.height, height))),
+  };
+}
+
+function applyPopupSize(size) {
+  const style = document.body.style;
+  // Nowy rozmiar wybrany przez użytkownika – bez wcześniejszego przycięcia; panel urośnie za stroną.
+  style.maxWidth = "";
+  style.maxHeight = "";
+  if (size) {
+    style.setProperty("--popup-width", `${size.width}px`);
+    style.setProperty("--popup-height", `${size.height}px`);
+    style.setProperty("--popup-max-height", "none");
+  } else {
+    style.removeProperty("--popup-width");
+    style.removeProperty("--popup-height");
+    style.removeProperty("--popup-max-height");
+  }
+  fitLater();
+}
+
+function rememberPopupSize(size) {
+  savedSize = size;
+  const saved = size ? messenger.storage.local.set({ [POPUP_SIZE_KEY]: size }) : messenger.storage.local.remove(POPUP_SIZE_KEY);
+  saved.catch(() => {
+    if (!statusEl.textContent) {
+      setStatus("Nie udało się zapamiętać rozmiaru okienka.", false);
+    }
+  });
+}
+
+function currentPopupSize() {
+  const rect = document.body.getBoundingClientRect();
+  return { width: rect.width, height: rect.height };
+}
+
+resizeGrip.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  resizeGrip.setPointerCapture(event.pointerId);
+  // Współrzędne ekranu: okienko przy przycisku może rosnąć w lewo – liczy się tylko przesunięcie myszy.
+  resizeStart = { x: event.screenX, y: event.screenY, ...currentPopupSize(), chosen: null };
+});
+
+resizeGrip.addEventListener("pointermove", (event) => {
+  if (!resizeStart) {
+    return;
+  }
+  const width = resizeStart.width + event.screenX - resizeStart.x;
+  const height = resizeStart.height + event.screenY - resizeStart.y;
+  resizeStart.chosen = clampSize(width, height);
+  applyPopupSize(resizeStart.chosen);
+});
+
+function finishResize() {
+  if (!resizeStart) {
+    return;
+  }
+  const { chosen } = resizeStart;
+  resizeStart = null;
+  // Samo kliknięcie (bez przeciągnięcia) niczego nie zapisuje.
+  if (chosen) {
+    rememberPopupSize(chosen);
+  }
+}
+
+resizeGrip.addEventListener("pointerup", finishResize);
+resizeGrip.addEventListener("lostpointercapture", finishResize);
+
+function validSize(size) {
+  return size && Number.isFinite(size.width) && Number.isFinite(size.height) ? clampSize(size.width, size.height) : null;
+}
+
+resizeGrip.addEventListener("dblclick", () => {
+  resizeStart = null;
+  if (savedSize && "before" in savedSize) {
+    // Drugi dwuklik: rozmiar sprzed rozciągnięcia.
+    const previous = savedSize.before;
+    applyPopupSize(previous);
+    rememberPopupSize(previous);
+    return;
+  }
+  const width = savedSize ? savedSize.width : currentPopupSize().width;
+  const stretched = { ...clampSize(width, POPUP_MAX.height), before: savedSize };
+  applyPopupSize(stretched);
+  rememberPopupSize(stretched);
+});
+
+messenger.storage.local
+  .get(POPUP_SIZE_KEY)
+  .then((data) => {
+    const size = data && data[POPUP_SIZE_KEY];
+    const valid = validSize(size);
+    if (valid) {
+      savedSize = "before" in size ? { ...valid, before: validSize(size.before) } : valid;
+      applyPopupSize(savedSize);
+    }
+  })
+  .catch(() => {});
+
+window.addEventListener("unload", () => {
+  for (const item of items) {
+    if (item.url) {
+      URL.revokeObjectURL(item.url);
+    }
+  }
+});
+
+load().catch((err) => setStatus(`Nie udało się wczytać wiadomości: ${err.message}`, false));

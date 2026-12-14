@@ -15,7 +15,7 @@ jobs:
   check:
     name: Testy mostka, składnia JS i JSON
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -40,18 +40,21 @@ jobs:
           done
       - name: Walidacja manifest.json
         run: |
-          if [ -f chrome-asone/manifest.json ]; then
-            python3 -m json.tool chrome-asone/manifest.json >/dev/null
-          fi
+          for f in chrome-asone/manifest.json thunderbird-asone/manifest.json; do
+            python3 -m json.tool "$f" >/dev/null
+          done
+      - name: Wspólne pliki dodatków (chrome-asone/ i thunderbird-asone/) identyczne
+        run: tools/wspolne.sh
       - name: Składnia JS rozszerzenia i testów
         run: |
           shopt -s nullglob
-          for f in chrome-asone/*.js tests/*.js; do
+          for f in chrome-asone/*.js thunderbird-asone/*.js tests/*.js; do
             node --check "$f"
           done
-      - name: Testy wariantów obrazów, parserów wymiarów, kluczy galerii i parowania (Node)
+      - name: Testy wariantów obrazów, parserów wymiarów, kluczy galerii, parowania i załączników (Node)
         run: |
-          node --test tests/test_image_variants.js tests/test_gallery.js tests/test_pairing.js tests/test_permissions.js
+          node --test tests/test_image_variants.js tests/test_gallery.js tests/test_pairing.js tests/test_permissions.js \
+            tests/test_attachments.js tests/test_bridge_client.js
       - name: Wykrywanie galerii produktu na stronach testowych (Chromium)
         run: |
           python3 -m pip install --quiet playwright==1.66.0
@@ -61,3 +64,6 @@ jobs:
         run: |
           python3 -m pip install --quiet selenium==4.27.1
           GECKODRIVER="${GECKOWEBDRIVER:+$GECKOWEBDRIVER/geckodriver}" python3 -m unittest discover -s tests/firefox -v
+      - name: Dodatek w Thunderbirdzie (manifest, parowanie, okienko, wysyłka załączników)
+        # Thunderbird ESR z Debiana w kontenerze Podman – ten sam co lokalnie (na Ubuntu jest tylko jako snap).
+        run: tools/thunderbird/uruchom.sh

@@ -72,6 +72,10 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
   (odpowiedź podaje `failedCount` i `failedUrls`; okienko odznacza zdjęcia z tej wysyłki, które doszły, żeby
   ponowienie nie wysłało ich drugi raz); gdy nie uda się żadne – błąd. Potem `POST /open` do mostka.
 - **`testBridge`:** `GET /health` z ustawień (przycisk „Testuj połączenie”).
+- Ustawienia i samo wywołanie AsOne (`getSettings`, `callBridge`) są w `bridge_client.js`, wspólnym z dodatkiem do
+  Thunderbirda ([thunderbird.md](thunderbird.md)). `callBridge` czeka na AsOne najwyżej 120 s, łącznie z odczytem
+  odpowiedzi – zawieszone połączenie kończy się błędem zamiast wysyłki bez końca (`tests/test_bridge_client.js`). Wspólne są też `pairing.js`, Opcje i ikony – zmiany robi się
+  w `chrome-asone/`, a `tools/wspolne.sh --kopiuj` przenosi je do `thunderbird-asone/`.
 - Wynik pokazuje plakietka na ikonie dodatku („OK” albo „!” z opisem błędu w podpowiedzi).
 
 ### `options.js` – ustawienia
@@ -117,8 +121,8 @@ for n in 48 128; do rsvg-convert -w $n -h $n "$SVG" -o chrome-asone/icons/icon$n
 
 - **Manifest:** `background` ma `service_worker` (Chrome) i `scripts` (Firefox, który w Manifest V3 nie ma service
   workera). Każda przeglądarka bierze swój klucz, a drugi pomija bez ostrzeżenia. W Firefoksie
-  `image_variants.js` i `permissions.js` ładują się z `scripts`, a w Chrome przez `importScripts` – `background.js`
-  woła je tylko tam, gdzie istnieje.
+  `bridge_client.js`, `image_variants.js` i `permissions.js` ładują się z `scripts`, a w Chrome przez
+  `importScripts` – `background.js` woła je tylko tam, gdzie istnieje.
 - **`browser_specific_settings.gecko`:** stały identyfikator `open@asone.lmk.one` (wymagany do podpisu
   i publikacji – po publikacji nie da się go zmienić; Firefox przyjmuje tylko zapis z `@` albo GUID w klamrach)
   i Firefox od 140. Chrome pomija ten klucz.

@@ -11,6 +11,10 @@
 | Prośba o dostęp do domen ze zdjęciami (od razu, bez `await` przed nią) | `node --test tests/test_permissions.js` | Node 22+ |
 | Rozpoznawanie galerii w Chromium | `tools/galeria/uruchom.sh --testy` | Podman |
 | Dodatek w Firefoksie: manifest, „Połącz z AsOne”, pytanie o zgodę, galerie, wysyłka | `tools/firefox/uruchom.sh` | Podman |
+| Załączniki w Thunderbirdzie: wybór, format po bajtach, nazwa z tematu, podział na zgłoszenia | `node --test tests/test_attachments.js` | Node 22+ |
+| Wywołanie AsOne: limit czasu (także na odczyt odpowiedzi), błędy połączenia i tokenu | `node --test tests/test_bridge_client.js` | Node 22+ |
+| Dodatek w Thunderbirdzie: manifest, „Połącz z AsOne”, okienko, wysyłka załączników | `tools/thunderbird/uruchom.sh` | Podman |
+| Pliki wspólne obu dodatków identyczne | `tools/wspolne.sh` | bash |
 
 Testów galerii w Chromium nie trzeba uruchamiać w systemie: `uruchom.sh` buduje raz obraz kontenera
 z Playwright i Chromium (`tools/galeria/Containerfile`) i uruchamia testy w nim, bez sieci. Z zainstalowanym
@@ -26,6 +30,9 @@ Strony sklepu są pod innym adresem (`127.0.0.2`), a dodatek ma do nich dostęp 
 (`activeTab`). Firefox nie pozwala wtedy pobrać zdjęć z tła dodatku, więc wysyłka sprawdza pobieranie w karcie sklepu.
 Z Firefoksem, geckodriverem i Selenium w systemie działa też `python3 -m unittest discover -s tests/firefox -v`
 (ścieżki programów w zmiennych `FIREFOX` i `GECKODRIVER`).
+
+Test w Thunderbirdzie (`tests/thunderbird/test_thunderbird.py`, obraz z `tools/thunderbird/Containerfile`, bez sieci)
+jest opisany w [thunderbird.md](thunderbird.md#test).
 
 ### Strony testowe galerii (`tests/galeria/strony/`)
 
@@ -80,8 +87,10 @@ Narzędzie zachowuje dane JSON-LD i usuwa okna zgody na ciasteczka, które zasł
 ## CI (`.github/workflows/pr.yml`)
 
 Każdy pull request: testy mostka, składnia skryptów powłoki i Pythona, poprawność `manifest.json`, składnia JS,
-testy Node, testy galerii w Chromium (Playwright instalowany w zadaniu) i test dodatku w Firefoksie (Firefox
-i geckodriver z obrazu GitHuba, Selenium instalowane w zadaniu). Wynik: `gh pr checks <numer>`.
+testy Node, testy galerii w Chromium (Playwright instalowany w zadaniu), test dodatku w Firefoksie (Firefox
+i geckodriver z obrazu GitHuba, Selenium instalowane w zadaniu), zgodność plików wspólnych obu dodatków
+(`tools/wspolne.sh`) i test dodatku w Thunderbirdzie (`tools/thunderbird/uruchom.sh`: ten sam kontener Podman co
+lokalnie – Ubuntu ma Thunderbirda tylko jako snap). Wynik: `gh pr checks <numer>`.
 
 Automatyczny przegląd kodu (CodeRabbit, `.coderabbit.yaml`) komentuje po polsku. Ma osobne zasady dla mostka
 i dodatku – te same co w [mostek.md](mostek.md) i [dodatek.md](dodatek.md).

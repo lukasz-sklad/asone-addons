@@ -1,10 +1,9 @@
-// Chrome: service worker, image_variants.js i permissions.js przez importScripts. Firefox: zwykłe skrypty tła –
-// oba ładuje manifest (`background.scripts`) przed tym plikiem.
+// Chrome: service worker, bridge_client.js, image_variants.js i permissions.js przez importScripts. Firefox: zwykłe
+// skrypty tła – wszystkie ładuje manifest (`background.scripts`) przed tym plikiem.
 if (typeof importScripts === "function") {
-  importScripts("image_variants.js", "permissions.js");
+  importScripts("bridge_client.js", "image_variants.js", "permissions.js");
 }
 
-const DEFAULT_BRIDGE_URL = "http://127.0.0.1:47321";
 const MENU_NAME = "asone-send-name";
 const MENU_IMAGE = "asone-send-image";
 const MAX_IMAGES = 100;
@@ -49,18 +48,6 @@ function ensureMenus() {
 
 chrome.runtime.onInstalled.addListener(ensureMenus);
 chrome.runtime.onStartup.addListener(ensureMenus);
-
-async function getSettings(overrides = {}) {
-  const stored = await chrome.storage.local.get({
-    bridgeUrl: DEFAULT_BRIDGE_URL,
-    token: "",
-  });
-  const bridgeUrl = String(overrides.bridgeUrl || stored.bridgeUrl || DEFAULT_BRIDGE_URL)
-    .trim()
-    .replace(/\/+$/, "");
-  const token = String(overrides.token ?? stored.token ?? "").trim();
-  return { bridgeUrl, token };
-}
 
 function normalizePageUrl(rawUrl) {
   if (!rawUrl) {
@@ -149,51 +136,6 @@ function flashBadge(text, color, title) {
     chrome.action.setTitle({ title: "Otwórz w AsOne" });
     badgeTimer = null;
   }, 2600);
-}
-
-async function callBridge(path, method, payload, overrides = {}) {
-  const { bridgeUrl, token } = await getSettings(overrides);
-  if (!token) {
-    return {
-      ok: false,
-      missingToken: true,
-      error: "Dodatek nie jest połączony z AsOne – w Opcjach kliknij „Połącz z AsOne”.",
-    };
-  }
-  let response;
-  try {
-    response = await fetch(`${bridgeUrl}${path}`, {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        "X-AsOne-Token": token,
-      },
-      body: payload ? JSON.stringify(payload) : undefined,
-    });
-  } catch (err) {
-    return {
-      ok: false,
-      error:
-        `Brak połączenia z AsOne (${bridgeUrl}). Włącz w AsOne: Preferencje › Dodatki przeglądarki › ` +
-        `„Odbieraj zdjęcia z przeglądarki” (albo uruchom mostek asone-bridge). ${err.message}`,
-    };
-  }
-  let data = {};
-  try {
-    data = await response.json();
-  } catch {
-    data = {};
-  }
-  if (!response.ok || data.ok === false) {
-    return {
-      ok: false,
-      status: response.status,
-      // 403: token nie działa (np. dodatek usunięto z listy w AsOne) – okienko otwiera Opcje do połączenia.
-      missingToken: response.status === 403,
-      error: data.error || `Błąd HTTP ${response.status}`,
-    };
-  }
-  return data;
 }
 
 function arrayBufferToBase64(buffer) {

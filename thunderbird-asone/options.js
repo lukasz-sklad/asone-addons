@@ -1,0 +1,174 @@
+const DEFAULT_BRIDGE_URL = "http://127.0.0.1:47321";
+// AsOne czeka na decyzję w oknie do 2 minut – dodatek czeka chwilę dłużej.
+const PAIR_TIMEOUT_MS = 130_000;
+
+const urlInput = document.getElementById("bridge-url");
+const tokenInput = document.getElementById("token");
+const pairBtn = document.getElementById("pair");
+const saveBtn = document.getElementById("save");
+const testBtn = document.getElementById("test");
+const statusEl = document.getElementById("status");
+const advanced = document.getElementById("advanced");
+
+function setStatus(text, ok) {
+  statusEl.textContent = text;
+  statusEl.className = ok === true ? "ok" : ok === false ? "err" : "";
+  delete statusEl.dataset.pause;
+  statusEl.removeAttribute("aria-busy");
+}
+
+let pauseTimer = null;
+
+// Przerwa po „Odrzuć” w AsOne: komunikat odlicza sekundy, a „Połącz z AsOne” jest zablokowane do zera. Czytnik
+// ekranu dostaje pierwszy i ostatni komunikat – kolejne sekundy przy `aria-busy`. Inny komunikat w tym czasie
+// (np. „Zapisano ustawienia.”) zostaje, a przycisk i tak odblokowuje się po przerwie.
+function startPause(code, seconds) {
+  clearInterval(pauseTimer);
+  const wallEnd = Date.now() + seconds * 1000;
+  const monoEnd = performance.now() + seconds * 1000;
+  pairBtn.disabled = true;
+  setStatus(AsOnePairing.pauseMessage(code, seconds), false);
+  statusEl.dataset.pause = "1";
+  pauseTimer = setInterval(() => {
+    // Krótszy z dwóch zegarów: monotoniczny w Chrome nie liczy uśpienia systemu, a zwykły przesuwa się przy
+    // zmianie czasu. Za wczesne odblokowanie niczego nie psuje – AsOne odpowie, ile przerwy jeszcze zostało.
+    const left = Math.ceil(Math.min(wallEnd - Date.now(), monoEnd - performance.now()) / 1000);
+    const counting = statusEl.dataset.pause === "1";
+    if (left > 0) {
+      const text = AsOnePairing.pauseMessage(code, left);
+      if (counting && statusEl.textContent !== text) {
+        statusEl.setAttribute("aria-busy", "true");
+        statusEl.textContent = text;
+      }
+      return;
+    }
+    clearInterval(pauseTimer);
+    pauseTimer = null;
+    pairBtn.disabled = false;
+    if (counting) {
+      setStatus(AsOnePairing.PAUSE_OVER);
+    }
+  }, 250);
+}
+
+function bridgeUrlFromInput() {
+  return (urlInput.value || DEFAULT_BRIDGE_URL).trim().replace(/\/+$/, "");
+}
+
+async function load() {
+  const data = await chrome.storage.local.get({
+    bridgeUrl: DEFAULT_BRIDGE_URL,
+    token: "",
+  });
+  urlInput.value = data.bridgeUrl || DEFAULT_BRIDGE_URL;
+  tokenInput.value = data.token || "";
+}
+
+async function save() {
+  const bridgeUrl = bridgeUrlFromInput();
+  const token = tokenInput.value.trim();
+  await chrome.storage.local.set({ bridgeUrl, token });
+  setStatus("Zapisano ustawienia.", true);
+  return { bridgeUrl, token };
+}
+
+// Na czas czekania na zgodę – adres, token i przyciski zablokowane, żeby wynik parowania nie nadpisał
+// ustawień zapisanych w międzyczasie (adres jednego odbiornika z tokenem drugiego).
+function lockSettings(locked) {
+  for (const el of [pairBtn, saveBtn, testBtn, urlInput, tokenInput]) {
+    el.disabled = locked;
+  }
+}
+
+// „Połącz z AsOne”: AsOne pyta w oknie, a po „Zezwól” odsyła token tylko dla tego dodatku. Zapytanie idzie
+// ze strony Opcji, nie z okienka dodatku – okienko zamyka się, gdy AsOne wysuwa się na wierzch.
+async function pair() {
+  const bridgeUrl = bridgeUrlFromInput();
+  const manifest = chrome.runtime.getManifest();
+  lockSettings(true);
+  setStatus(AsOnePairing.waitingMessage(location.host));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PAIR_TIMEOUT_MS);
+  let result;
+  try {
+    const response = await fetch(`${bridgeUrl}/pair`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        browser: AsOnePairing.browserName(navigator),
+        addon: manifest.name,
+        version: manifest.version,
+      }),
+      signal: controller.signal,
+    });
+    let data = {};
+    try {
+      data = await response.json();
+    } catch {
+      data = {};
+    }
+    result = AsOnePairing.pairResult(response.status, data);
+  } catch (err) {
+    result = controller.signal.aborted
+      ? AsOnePairing.pairResult(408, { code: "timeout" })
+      : AsOnePairing.pairResult(0, null);
+  } finally {
+    clearTimeout(timer);
+  }
+  try {
+    if (result.token) {
+      await chrome.storage.local.set({ bridgeUrl, token: result.token });
+      tokenInput.value = result.token;
+    }
+  } finally {
+    lockSettings(false);
+  }
+  if (result.retryAfter) {
+    startPause(result.code, result.retryAfter);
+  } else {
+    setStatus(result.message, result.ok);
+  }
+  if (result.manual) {
+    // AsOne 0.1.37 albo mostek: token tylko ręcznie.
+    advanced.open = true;
+    tokenInput.focus();
+  }
+}
+
+// Błąd zapisu ustawień (np. tokenu po zgodzie w AsOne) – komunikat zamiast „Czekam na zgodę…” bez końca.
+pairBtn.addEventListener("click", () => {
+  pair().catch((err) => setStatus(`Nie udało się zapisać ustawień dodatku: ${err.message}`, false));
+});
+saveBtn.addEventListener("click", () => {
+  save().catch((err) => setStatus(`Nie udało się zapisać ustawień dodatku: ${err.message}`, false));
+});
+
+async function testConnection() {
+  // Otwarta część „Zaawansowane” – test z wpisanym adresem i tokenem (zapisanymi przed testem).
+  const { bridgeUrl, token } = advanced.open
+    ? await save()
+    : await chrome.storage.local.get({ bridgeUrl: DEFAULT_BRIDGE_URL, token: "" });
+  setStatus("Sprawdzam połączenie…");
+  const res = await chrome.runtime.sendMessage({
+    type: "testBridge",
+    bridgeUrl,
+    token,
+  });
+  if (res?.ok && res.receiver === "asone") {
+    setStatus(`Połączenie działa – AsOne ${res.version || ""}.`.replace(" .", "."), true);
+  } else if (res?.ok) {
+    const binInfo = res.asone_found
+      ? `znaleziono AsOne (${res.asone_bin})`
+      : "uwaga: nie znaleziono pliku wykonywalnego `asone`";
+    setStatus(`Połączenie z mostkiem działa — ${binInfo}.`, res.asone_found);
+  } else {
+    setStatus(res?.error || "Błąd połączenia.", false);
+  }
+}
+
+// Błąd zapisu ustawień albo brak odpowiedzi tła – komunikat zamiast „Sprawdzam połączenie…” bez końca.
+testBtn.addEventListener("click", () => {
+  testConnection().catch((err) => setStatus(`Błąd połączenia: ${err.message}`, false));
+});
+
+load().catch((err) => setStatus(`Nie udało się wczytać ustawień dodatku: ${err.message}`, false));
