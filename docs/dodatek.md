@@ -78,7 +78,9 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
 
 - **„Połącz z AsOne”:** `POST /pair` ze strony Opcji z `{ browser, addon, version }` (nazwa przeglądarki
   z `pairing.js`: `navigator.brave`, potem `navigator.userAgentData.brands`, a w Firefoksie – który nie ma
-  `userAgentData` – `navigator.userAgent`). AsOne pyta w swoim oknie i czeka
+  `userAgentData` – `navigator.userAgent`). W czasie czekania Opcje pokazują identyfikator z własnego adresu
+  (`location.host`) – ten sam, który okno AsOne pokazuje przy pytaniu. Gdyby w tej samej chwili zapytał inny
+  dodatek, różne identyfikatory to zdradzą. AsOne pyta w swoim oknie i czeka
   na decyzję do 2 minut; po „Zezwól” odsyła token tylko dla tego dodatku, który trafia do `storage.local`.
   Zapytanie idzie ze strony Opcji, a nie z okienka – okienko dodatku zamyka się, gdy AsOne wysuwa się na
   wierzch. Zamknięcie Opcji zamyka też pytanie w AsOne.

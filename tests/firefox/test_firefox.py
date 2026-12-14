@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -96,6 +97,7 @@ class Receiver(BaseHTTPRequestHandler):
     """Odbiornik AsOne: zapisuje zgłoszenia, na `/pair` od razu się zgadza."""
 
     log: list[dict] = []
+    pair_delay = 0.0  # „okno AsOne” odpowiada po chwili – Opcje pokazują w tym czasie komunikat czekania
 
     def log_message(self, *args) -> None:
         return
@@ -131,6 +133,7 @@ class Receiver(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         self.record(body)
         if self.path == "/pair":
+            time.sleep(self.pair_delay)
             self.reply(200, {"ok": True, "token": TOKEN, "receiver": "asone", "version": "test"})
         else:
             self.reply(200, {"ok": True, "opened": len(body.get("images", []))})
@@ -204,9 +207,15 @@ ExtensionPermissions.add(id, { permissions: [], origins }, WebExtensionPolicy.ge
 
     def test_polacz_z_asone(self):
         self.ext("await chrome.storage.local.set({ token: '' });")
-        self.driver.find_element(By.ID, "pair").click()
-        status = self.driver.find_element(By.ID, "status")
-        WebDriverWait(self.driver, 10).until(lambda d: "Połączono" in status.text)
+        Receiver.pair_delay = 1.5
+        try:
+            self.driver.find_element(By.ID, "pair").click()
+            status = self.driver.find_element(By.ID, "status")
+            # W czasie czekania: identyfikator, który okno AsOne pokazuje przy pytaniu (UUID z `Origin`).
+            WebDriverWait(self.driver, 5).until(lambda d: f"identyfikator {UUID}" in status.text)
+            WebDriverWait(self.driver, 10).until(lambda d: "Połączono" in status.text)
+        finally:
+            Receiver.pair_delay = 0.0
         pair = next(e for e in Receiver.log if e["method"] == "POST" and e["path"] == "/pair")
         self.assertEqual(pair["origin"], EXT_ORIGIN)
         self.assertEqual(pair["body"]["browser"], "Firefox")

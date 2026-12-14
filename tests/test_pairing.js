@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { browserName, pairResult, pauseMessage, PAUSE_OVER } = require("../chrome-asone/pairing.js");
+const { browserName, pairResult, pauseMessage, waitingMessage, PAUSE_OVER } = require("../chrome-asone/pairing.js");
 
 const brands = (...names) => ({ userAgentData: { brands: names.map((brand) => ({ brand, version: "131" })) } });
 
@@ -17,6 +17,12 @@ test("nazwa przeglądarki do pytania w oknie AsOne", () => {
   const firefox = "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0";
   assert.equal(browserName({ userAgent: firefox }), "Firefox");
   assert.equal(browserName({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0.0.0 Safari/537.36" }), "Chromium");
+});
+
+test("czekanie na zgodę: identyfikator do porównania z oknem AsOne", () => {
+  const uuid = "1b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d";
+  assert.match(waitingMessage(uuid), new RegExp(`^Czekam na zgodę w oknie AsOne… .*identyfikator ${uuid}\\.$`));
+  assert.equal(waitingMessage(""), "Czekam na zgodę w oknie AsOne…");
 });
 
 test("zgoda w AsOne: token i wersja", () => {
