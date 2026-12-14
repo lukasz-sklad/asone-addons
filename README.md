@@ -6,12 +6,13 @@ gotowe do dalszej pracy.
 
 ## Instalacja
 
-1. W AsOne włącz **Preferencje › Dodatki przeglądarki › Odbieraj zdjęcia z przeglądarki** (AsOne nowszy niż
-   0.1.37; w 0.1.37 skopiuj token z tej sekcji, wklej go w Opcjach dodatku w części **Zaawansowane**
-   i kliknij **Zapisz**).
-2. Otwórz `chrome://extensions` albo `brave://extensions`, włącz **Tryb programisty**, kliknij
+1. Otwórz `chrome://extensions` albo `brave://extensions`, włącz **Tryb programisty**, kliknij
    **Załaduj rozpakowane** i wskaż katalog `chrome-asone/`.
+2. W AsOne włącz **Preferencje › Dodatki przeglądarki › Odbieraj zdjęcia z przeglądarki**.
 3. W **Opcjach** dodatku kliknij **Połącz z AsOne**, a w oknie AsOne **Zezwól**.
+
+AsOne 0.1.37 nie zna jeszcze **Połącz z AsOne**. Zamiast kroku 3 skopiuj token z tej samej sekcji Preferencji,
+wklej go w Opcjach dodatku w części **Zaawansowane** i kliknij **Zapisz**.
 
 Połączone dodatki widać w AsOne w tej samej sekcji Preferencji. **Usuń** odcina dodatek od razu.
 
@@ -20,7 +21,8 @@ Połączone dodatki widać w AsOne w tej samej sekcji Preferencji. **Usuń** odc
 Mostek `asone-bridge` przyjmuje zdjęcia także wtedy, gdy AsOne nie jest otwarty, i sam go uruchamia. Wymaga
 **Preferencje › Interfejs › Jedno okno programu** w AsOne. Uruchom `./bridge/install.sh` – wypisze **token** –
 wklej go w Opcjach dodatku w części **Zaawansowane** i kliknij **Zapisz**. Mostek i odbiór w AsOne używają
-tego samego adresu, więc działa tylko jedno z nich naraz.
+tego samego adresu, więc działa tylko jedno z nich naraz: przed uruchomieniem instalatora wyłącz w AsOne
+**Odbieraj zdjęcia z przeglądarki**.
 
 ## Jak używać
 
