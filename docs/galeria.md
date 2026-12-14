@@ -22,8 +22,10 @@ o polu co najmniej 100×100 px i proporcjach nie większych niż 2,5 : 1 (bez ba
   `@graph` i `hasVariant`) – po kluczu adresu albo nazwie pliku. Wskazanie ma pierwszeństwo przed rozmiarem.
 - **Największy przy nazwie** (`source: "largest"`): gdy nic nie pasuje – największe zdjęcie w odległości mniejszej
   niż wysokość okna od `h1` (bez `h1` – od góry strony).
-- W obu przypadkach liczy się widoczna część obrazu (`visibleFraction`): slajd przesunięty poza okno slidera
-  (przycięty przez przodka z `overflow`) wygrywa tylko wtedy, gdy nie ma żadnego widocznego kandydata.
+- W obu przypadkach najpierw widoczne obrazy, z wynikiem liczonym z widocznej części (`visibleFraction`). Slajd
+  całkowicie przesunięty poza okno slidera (przycięty przez przodka z `overflow`) wygrywa tylko wtedy, gdy nie ma
+  widocznego kandydata tego samego rodzaju. Wskazanie strony w ukrytym slajdzie wygrywa jednak z widocznym zdjęciem
+  bez wskazania: po przewinięciu slidera galeria dalej zaczyna się od głównego zdjęcia.
 
 ### 2. Kontener (`galleryContainer`)
 
@@ -57,7 +59,8 @@ Union-find po dwóch kluczach każdego adresu:
   rozpakowywany. Gdy ta sama nazwa występuje w kilku katalogach (np. każde zdjęcie nazwane jak produkt, w katalogu
   z numerem), klucz obejmuje katalog. Katalog ze skrótem (hash) bywa inny dla każdego rozmiaru jednego zdjęcia,
   więc odróżnia ujęcia tylko wtedy, gdy ta sama nazwa stoi pod różnymi skrótami w różnych komórkach jednej listy
-  (różne slajdy albo miniatury – `namesAcrossCells`), a ich znane wymiary nie różnią się więcej niż 1,5 raza.
+  (różne slajdy albo miniatury – `namesAcrossCells`), a ich znane wymiary nie różnią się więcej niż 1,5 raza
+  (wymiar obrazka, z którego pochodzi adres – także dla jego adresów bez pomiaru, np. ze `srcset`).
   Krótka albo ogólna nazwa (`1.jpg`, `thumbnail.jpg`) daje klucz z całej
   ścieżki i parametrów adresu innych niż rozmiar – lepiej nie połączyć dwóch wersji zdjęcia niż skleić dwa zdjęcia.
 

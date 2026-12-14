@@ -114,8 +114,9 @@
    * Nazwy plików, które w jednej liście (slajdy, miniatury) stoją w różnych komórkach pod różnymi katalogami
    * ze skrótem – np. wszystkie zdjęcia produktu nazwane jak produkt, każde w katalogu ze swoim skrótem. Różne
    * komórki listy to różne ujęcia, więc tu skrót je odróżnia. Bez pary o wyraźnie różnych wymiarach – to raczej
-   * dwa rozmiary jednego zdjęcia (skrót bywa inny dla każdego rozmiaru). `groups`: `{ variants, found, clone }`,
-   * `found` – `{ cell, list }` z listCell albo null.
+   * dwa rozmiary jednego zdjęcia (skrót bywa inny dla każdego rozmiaru). Wymiar to wymiar obrazka całej grupy:
+   * jej warianty (ten sam adres bez pomiaru, adresy z `srcset`) to to samo zdjęcie. `groups`:
+   * `{ variants, found, clone }`, `found` – `{ cell, list }` z listCell albo null.
    */
   function namesAcrossCells(groups) {
     const byList = new Map();
@@ -125,11 +126,11 @@
       const { cell, list } = group.found;
       if (!byList.has(list)) byList.set(list, new Map());
       const seen = byList.get(list);
-      for (const v of group.variants) {
-        if (v.placeholder) continue;
+      const real = group.variants.filter((v) => !v.placeholder);
+      const side = Math.max(0, ...real.map((v) => Math.max(v.width || 0, v.height || 0)));
+      for (const v of real) {
         const parts = stemParts(v.url);
         if (!parts || parts.short || !parts.hash) continue;
-        const side = Math.max(v.width, v.height);
         const earlier = seen.get(parts.name) || [];
         for (const other of earlier) {
           if (other.cell === cell || other.hash === parts.hash) continue;
@@ -395,15 +396,17 @@
     /**
      * Zdjęcie produktu w treści strony: pasujące do og:image / JSON-LD, inaczej największe przy nazwie produktu
      * (albo w górnej części strony). Bez pasków (banery) i bez obrazów z nagłówka, menu i stopki strony.
-     * Widoczne mają pierwszeństwo przed przyciętymi – slajd poza oknem slidera wygrywa tylko, gdy nie ma innych.
+     * W obu przypadkach widoczne mają pierwszeństwo przed całkowicie przyciętymi – slajd poza oknem slidera wygrywa
+     * tylko wtedy, gdy nie ma widocznego kandydata tego samego rodzaju.
      */
     function findAnchor(hints, title) {
       const hintKeys = new Set(hints.map(keyOf));
       const hintStems = new Set(hints.map((u) => looseStem(u)).filter(Boolean));
       const titleRect = title?.getBoundingClientRect();
-      // Zgodne z og:image / JSON-LD mają pierwszeństwo przed samym rozmiarem; bez nich – największe przy nazwie.
-      const best = { hint: null, largest: null };
-      const bestScore = { hint: 0, largest: 0 };
+      // Zgodne z og:image / JSON-LD mają pierwszeństwo przed samym rozmiarem (strona wskazuje główne zdjęcie, także
+      // gdy slider przewinięto dalej); bez nich – największe przy nazwie. W obu przypadkach najpierw widoczne
+      // (wynik z widocznej części), a całkowicie przycięte dopiero wtedy, gdy widocznych brak.
+      const best = new Map();
       for (const img of document.images) {
         if (img.closest(OUTSIDE) || img.closest(CLONE) || !isShown(img)) continue;
         const rect = img.getBoundingClientRect();
@@ -417,14 +420,15 @@
           : Math.max(0, rect.top + window.scrollY);
         const near = distance < window.innerHeight;
         if (!matches && !near) continue;
-        const kind = matches ? "hint" : "largest";
-        const score = area * (near ? 2 : 1) * Math.max(visibleFraction(img), 0.01);
-        if (score > bestScore[kind]) {
-          bestScore[kind] = score;
-          best[kind] = { img, source: kind };
-        }
+        const source = matches ? "hint" : "largest";
+        const fraction = visibleFraction(img);
+        const tier = fraction > 0 ? source : `${source}-przyciete`;
+        const score = area * (near ? 2 : 1) * (fraction || 1);
+        if (score > (best.get(tier)?.score || 0)) best.set(tier, { img, source, score });
       }
-      return best.hint || best.largest;
+      const tiers = ["hint", "hint-przyciete", "largest", "largest-przyciete"];
+      const pick = tiers.map((tier) => best.get(tier)).find(Boolean);
+      return pick ? { img: pick.img, source: pick.source } : null;
     }
 
     function galleryContainer(anchor, title) {
