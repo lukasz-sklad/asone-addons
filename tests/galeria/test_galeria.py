@@ -4,6 +4,7 @@ Każda strona to jeden typowy układ galerii. Komentarz na jej początku mówi, 
 
     galeria: 4                      – liczba zdjęć w galerii
     pierwsze: /img/kubek-1.jpg      – fragment adresu pierwszego zdjęcia (główne zdjęcie produktu)
+    ostatnie: /img/kubek-4.jpg      – fragment adresu ostatniego zdjęcia
     bez: /menu/, /polecane/         – fragmenty adresów, których w galerii nie może być
     warianty: kubek_1024.jpg        – fragment adresu, który musi być wśród wariantów któregoś zdjęcia
     rozmiary: {"_128": [128, 128]}  – wymiary obrazków, których adres zawiera dany fragment
@@ -49,13 +50,14 @@ def gray_png(width: int, height: int) -> bytes:
 def expectations(html: str) -> dict:
     comment = re.search(r"<!--(.*?)-->", html, re.S).group(1)
     found = {}
-    for key in ("galeria", "pierwsze", "bez", "warianty", "rozmiary"):
+    for key in ("galeria", "pierwsze", "ostatnie", "bez", "warianty", "rozmiary"):
         match = re.search(rf"^\s*{key}:\s*(.+?)\s*$", comment, re.M)
         if match:
             found[key] = match.group(1)
     return {
         "count": int(found["galeria"]),
         "first": found.get("pierwsze"),
+        "last": found.get("ostatnie"),
         "absent": [part.strip() for part in found.get("bez", "").split(",") if part.strip()],
         "variant": found.get("warianty"),
         "sizes": json.loads(found.get("rozmiary", "{}")),
@@ -122,6 +124,8 @@ class GalleryTest(unittest.TestCase):
                 self.assertEqual(len(gallery), expected["count"], f"galeria: {urls}")
                 if expected["first"]:
                     self.assertIn(expected["first"], urls[0])
+                if expected["last"]:
+                    self.assertIn(expected["last"], urls[-1])
                 every_url = [u for item in gallery for u in [item["url"], *item["variants"]]]
                 for absent in expected["absent"]:
                     self.assertFalse([u for u in every_url if absent in u], f"w galerii nie może być {absent}")

@@ -22,6 +22,8 @@ o polu co najmniej 100×100 px i proporcjach nie większych niż 2,5 : 1 (bez ba
   `@graph` i `hasVariant`) – po kluczu adresu albo nazwie pliku. Wskazanie ma pierwszeństwo przed rozmiarem.
 - **Największy przy nazwie** (`source: "largest"`): gdy nic nie pasuje – największe zdjęcie w odległości mniejszej
   niż wysokość okna od `h1` (bez `h1` – od góry strony).
+- W obu przypadkach liczy się widoczna część obrazu (`visibleFraction`): slajd przesunięty poza okno slidera
+  (przycięty przez przodka z `overflow`) wygrywa tylko wtedy, gdy nie ma żadnego widocznego kandydata.
 
 ### 2. Kontener (`galleryContainer`)
 
@@ -53,7 +55,10 @@ Union-find po dwóch kluczach każdego adresu:
 - `looseStem` – nazwa pliku bez rozszerzenia, `@2x`-podobnych przyrostków, słów rozmiaru (`thumb`, `large`,
   `zoom`…), wymiarów `WxH` i przedrostków rozmiaru. Adres pośredniczący (`/_next/image?url=…`) jest najpierw
   rozpakowywany. Gdy ta sama nazwa występuje w kilku katalogach (np. każde zdjęcie nazwane jak produkt, w katalogu
-  z numerem), klucz obejmuje katalog. Krótka albo ogólna nazwa (`1.jpg`, `thumbnail.jpg`) daje klucz z całej
+  z numerem), klucz obejmuje katalog. Katalog ze skrótem (hash) bywa inny dla każdego rozmiaru jednego zdjęcia,
+  więc odróżnia ujęcia tylko wtedy, gdy ta sama nazwa stoi pod różnymi skrótami w różnych komórkach jednej listy
+  (różne slajdy albo miniatury – `namesAcrossCells`), a ich znane wymiary nie różnią się więcej niż 1,5 raza.
+  Krótka albo ogólna nazwa (`1.jpg`, `thumbnail.jpg`) daje klucz z całej
   ścieżki i parametrów adresu innych niż rozmiar – lepiej nie połączyć dwóch wersji zdjęcia niż skleić dwa zdjęcia.
 
 **Listy równoległe** (`pairParallelLists`): slajdy i miniatury o zupełnie różnych adresach łączone są parami według
@@ -65,7 +70,9 @@ kolejności, gdy:
 
 ### 5. Wybór (`findProductGallery`)
 
-- Pierwsze jest ujęcie kotwicy, potem kolejność na stronie (klony slajdów nie ustalają kolejności).
+- Pierwsze jest ujęcie kotwicy, potem kolejność na stronie (klony slajdów nie ustalają kolejności). Lista, której
+  każda komórka ma numer slajdu (`data-swiper-slide-index`, `data-slick-index`), idzie według numerów – slider
+  w pętli stawia w kodzie ostatni slajd przed pierwszym (`slideOrder`).
 - **Listy galerii:** lista, w której stoi kotwica, i każda lista mająca z nią wspólne ujęcie (np. miniatury slajdów).
 - Odpadają ikony i etykiety: bok mniejszy niż 100 px albo pasek węższy niż 40 px – w pliku i na stronie
   (chyba że ujęcie ma wersję o nieznanych wymiarach).
