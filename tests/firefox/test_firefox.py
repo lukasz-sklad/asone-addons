@@ -2,12 +2,14 @@
 
 Firefox bez okna (Selenium i geckodriver) instaluje `chrome-asone/` jako dodatek tymczasowy. AsOne udaje mały
 serwer na losowym porcie 127.0.0.1 (adres w ustawieniach dodatku), więc zwykły dodatek, który wysyła do AsOne
-na 47321, nigdy do niego nie trafi. Strony z `tests/galeria/strony/` są pod http://127.0.0.1:<port>/ zamiast
+na 47321, nigdy do niego nie trafi. Strony z `tests/galeria/strony/` są pod http://127.0.0.2:<port>/ zamiast
 https://sklep.test/. Nic nie wychodzi do sieci.
 
 Okienka dodatku nie da się otworzyć z testu, więc test robi to samo co popup.js: z karty Opcji wstrzykuje
-image_variants.js, gallery.js i content.js do karty sklepu i wysyła wynik do tła (`sendToAsOne`). Uprawnienie do
-strony, które w przeglądarce daje kliknięcie ikony dodatku, test nadaje przez API samego Firefoksa.
+image_variants.js, gallery.js i content.js do karty sklepu i wysyła wynik do tła (`sendToAsOne`). Sklep jest pod
+innym adresem niż odbiornik (127.0.0.2), a dostęp do niego test daje tak jak kliknięcie ikony dodatku (`activeTab`,
+przez API samego Firefoksa) – bez stałej zgody na domenę, jak w prawdziwym sklepie. Firefox nie pozwala wtedy pobrać
+zdjęć z tła dodatku, więc muszą przyjść z karty sklepu.
 
 Uruchamianie: `tools/firefox/uruchom.sh` (kontener Podman z Firefoksem ESR) albo, z Firefoksem, geckodriverem
 i Selenium w systemie, `python3 -m unittest discover -s tests/firefox -v`. Zmienne FIREFOX i GECKODRIVER
@@ -90,7 +92,8 @@ class Shop(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def origin(self) -> str:
-        return f"http://127.0.0.1:{self.server.server_address[1]}"
+        host, port = self.server.server_address[:2]
+        return f"http://{host}:{port}"
 
 
 class Receiver(BaseHTTPRequestHandler):
@@ -146,10 +149,10 @@ class Receiver(BaseHTTPRequestHandler):
 ASONE_PORT = 47321
 
 
-def serve(handler: type) -> ThreadingHTTPServer:
-    """Serwer na wolnym porcie 127.0.0.1, innym niż port AsOne."""
+def serve(handler: type, host: str = "127.0.0.1") -> ThreadingHTTPServer:
+    """Serwer na wolnym porcie, innym niż port AsOne."""
     for _ in range(20):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server = ThreadingHTTPServer((host, 0), handler)
         if server.server_address[1] != ASONE_PORT:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             return server
@@ -160,9 +163,9 @@ def serve(handler: type) -> ThreadingHTTPServer:
 class FirefoxTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.servers = [serve(Receiver), serve(Shop)]
+        cls.servers = [serve(Receiver), serve(Shop, "127.0.0.2")]
         cls.receiver = f"http://127.0.0.1:{cls.servers[0].server_address[1]}"
-        cls.shop = f"http://127.0.0.1:{cls.servers[1].server_address[1]}"
+        cls.shop = f"http://127.0.0.2:{cls.servers[1].server_address[1]}"
         options = Options()
         options.binary_location = program("FIREFOX", "firefox-esr", "firefox")
         options.add_argument("-headless")
@@ -182,7 +185,8 @@ ExtensionPermissions.add(id, { permissions: [], origins }, WebExtensionPolicy.ge
   .then(() => done(true), (e) => done(String(e)));
 """,
                 ADDON_ID,
-                # Strony sklepu (Firefox nie rozróżnia tu portów) i domena ze zdjęciami, na którą zgoda już jest.
+                # Odbiornik, jak `host_permissions` z manifestu (Firefox nie rozróżnia tu portów), i domena ze zdjęciami,
+                # na którą zgoda już jest. Na sklep (127.0.0.2) zgody nie ma – tylko `activeTab` w `gallery`.
                 ["http://127.0.0.1/*", "https://juz-dozwolona.test/*"],
             )
             assert granted is True, granted
@@ -290,6 +294,20 @@ for (const [id, url] of [["dana", "https://juz-dozwolona.test/a.jpg"], ["nowa", 
         Shop.page, Shop.sizes = page, expected["sizes"]
         self.driver.switch_to.window(self.shop_tab)
         self.driver.get(f"{self.shop}/{page.name}")
+        with self.driver.context(self.driver.CONTEXT_CHROME):
+            # Jak kliknięcie ikony dodatku: dostęp do tej karty do czasu przejścia na inną stronę.
+            granted = self.driver.execute_script(
+                """
+const [id, url] = arguments;
+const tab = gBrowser.tabs.find((t) => t.linkedBrowser.currentURI.spec === url);
+if (!tab) return false;
+WebExtensionPolicy.getByID(id).extension.tabManager.addActiveTabPermission(tab);
+return true;
+""",
+                ADDON_ID,
+                f"{self.shop}/{page.name}",
+            )
+        self.assertTrue(granted, "brak karty sklepu")
         self.driver.switch_to.window(self.options_tab)
         result = self.ext(
             """
