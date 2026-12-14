@@ -7,7 +7,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-IMAGE=localhost/asone-firefox:geckodriver-0.36.0
+IMAGE=localhost/asone-firefox:geckodriver-0.37.1
 if ! podman image exists "$IMAGE"; then
   podman build -q -t "$IMAGE" -f "$HERE/Containerfile" "$HERE" >/dev/null
 fi

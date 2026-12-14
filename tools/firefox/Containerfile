@@ -4,11 +4,11 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends firefox-esr python3 python3-pip curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 # geckodriver z wydania Mozilli, sprawdzany sumą SHA-256.
-ARG GECKODRIVER=0.36.0
+ARG GECKODRIVER=0.37.1
 ARG TARGETARCH
 RUN case "${TARGETARCH:-amd64}" in \
-      amd64) arch=linux64; sum=0bde38707eb0a686a20c6bd50f4adcc7d60d4f73c60eb83ee9e0db8f65823e04 ;; \
-      arm64) arch=linux-aarch64; sum=b5fd13fc8f05ca99292700896d43fa986747a01b5fdc77f7bfc88a3707dc4241 ;; \
+      amd64) arch=linux64; sum=e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e ;; \
+      arm64) arch=linux-aarch64; sum=8fd90b951422fbad5b56539fb344dff66eb3f986d615d8d6fde9f1f62dad610c ;; \
       *) echo "brak geckodrivera dla ${TARGETARCH}" >&2; exit 1 ;; \
     esac \
     && curl -fsSL -o /tmp/geckodriver.tar.gz \

@@ -19,6 +19,7 @@ import base64
 import json
 import os
 import shutil
+import subprocess
 import sys
 import threading
 import unittest
@@ -49,6 +50,16 @@ def program(env: str, *names: str) -> str:
     if not found:
         raise RuntimeError(f"Nie znaleziono {' ani '.join(names)} – podaj ścieżkę w zmiennej {env}.")
     return found
+
+
+def system_access(options: Options, geckodriver: str) -> list[str]:
+    """Dostęp do API samego Firefoksa (karta Opcji, uprawnienia, ostrzeżenia manifestu). geckodriver od 0.37
+    włącza go własnym argumentem i nie przyjmuje już argumentu Firefoksa; starszy – tylko przez argument Firefoksa."""
+    help_text = subprocess.run([geckodriver, "--help"], capture_output=True, text=True, check=False).stdout
+    if "--allow-system-access" in help_text:
+        return ["--allow-system-access"]
+    options.add_argument("-remote-allow-system-access")
+    return []
 
 
 class Shop(BaseHTTPRequestHandler):
@@ -139,9 +150,9 @@ class FirefoxTest(unittest.TestCase):
         options = Options()
         options.binary_location = program("FIREFOX", "firefox-esr", "firefox")
         options.add_argument("-headless")
-        options.add_argument("-remote-allow-system-access")  # API Firefoksa: karta Opcji, uprawnienia, ostrzeżenia
         options.set_preference("extensions.webextensions.uuids", json.dumps({ADDON_ID: UUID}))
-        service = Service(executable_path=program("GECKODRIVER", "geckodriver"))
+        geckodriver = program("GECKODRIVER", "geckodriver")
+        service = Service(executable_path=geckodriver, service_args=system_access(options, geckodriver))
         cls.driver = webdriver.Firefox(options=options, service=service)
         cls.driver.set_script_timeout(60)
         cls.driver.install_addon(str(ADDON), temporary=True)
