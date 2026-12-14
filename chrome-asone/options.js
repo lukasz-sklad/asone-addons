@@ -24,12 +24,15 @@ let pauseTimer = null;
 // (np. „Zapisano ustawienia.”) zostaje, a przycisk i tak odblokowuje się po przerwie.
 function startPause(code, seconds) {
   clearInterval(pauseTimer);
-  const end = Date.now() + seconds * 1000;
+  const wallEnd = Date.now() + seconds * 1000;
+  const monoEnd = performance.now() + seconds * 1000;
   pairBtn.disabled = true;
   setStatus(AsOnePairing.pauseMessage(code, seconds), false);
   statusEl.dataset.pause = "1";
   pauseTimer = setInterval(() => {
-    const left = Math.ceil((end - Date.now()) / 1000);
+    // Krótszy z dwóch zegarów: monotoniczny w Chrome nie liczy uśpienia systemu, a zwykły przesuwa się przy
+    // zmianie czasu. Za wczesne odblokowanie niczego nie psuje – AsOne odpowie, ile przerwy jeszcze zostało.
+    const left = Math.ceil(Math.min(wallEnd - Date.now(), monoEnd - performance.now()) / 1000);
     const counting = statusEl.dataset.pause === "1";
     if (left > 0) {
       const text = AsOnePairing.pauseMessage(code, left);
