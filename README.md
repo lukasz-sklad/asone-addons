@@ -8,7 +8,8 @@ gotowe do dalszej pracy.
 
 1. Otwórz `chrome://extensions` albo `brave://extensions`, włącz **Tryb programisty**, kliknij
    **Załaduj rozpakowane** i wskaż katalog `chrome-asone/`.
-2. W AsOne włącz **Preferencje › Dodatki przeglądarki › Odbieraj zdjęcia z przeglądarki**.
+2. W AsOne włącz **Preferencje › Dodatki przeglądarki › Odbieraj zdjęcia z przeglądarki**. Jeśli działa mostek
+   `asone-bridge` (niżej), najpierw go wyłącz: `systemctl --user disable --now asone-bridge.service`.
 3. W **Opcjach** dodatku kliknij **Połącz z AsOne**, a w oknie AsOne **Zezwól**.
 
 AsOne 0.1.37 nie zna jeszcze **Połącz z AsOne**. Zamiast kroku 3 skopiuj token z tej samej sekcji Preferencji,
