@@ -81,7 +81,8 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
   Zapytanie idzie ze strony Opcji, a nie z okienka – okienko dodatku zamyka się, gdy AsOne wysuwa się na
   wierzch. Zamknięcie Opcji zamyka też pytanie w AsOne.
 - Odmowy mają pole `code` (`rejected`, `busy`, `cooldown`, `timeout`, `stopped`) – `pairResult` zamienia je
-  na komunikat. Mostek i AsOne 0.1.37 nie znają `/pair` (403 albo 404 bez `code`) – wtedy Opcje same
+  na komunikat. Po `rejected` i `cooldown` AsOne podaje `retry_after`, czyli sekundy do końca przerwy po
+  „Odrzuć”. Opcje odliczają je w komunikacie i do zera blokują „Połącz z AsOne”. AsOne bez tego pola: 30 s. Mostek i AsOne 0.1.37 nie znają `/pair` (403 albo 404 bez `code`) – wtedy Opcje same
   otwierają część „Zaawansowane” i podpowiadają, skąd wziąć token.
 - **Zaawansowane:** adres (domyślnie `http://127.0.0.1:47321`) i token wpisywane ręcznie – dla mostka i AsOne 0.1.37.
 - **„Testuj połączenie”:** `GET /health`; AsOne odpowiada `receiver: "asone"` i swoją wersją.

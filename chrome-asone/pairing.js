@@ -6,6 +6,10 @@
   const RECEIVER_HINT =
     "Włącz w AsOne: Preferencje › Dodatki przeglądarki › „Odbieraj zdjęcia z przeglądarki”.";
 
+  // Przerwa po „Odrzuć” w AsOne trwa 30 s. AsOne podaje, ile z niej zostało (`retry_after`); bez tego pola – cała.
+  const DEFAULT_PAUSE = 30;
+  const PAUSE_OVER = "Możesz już spróbować ponownie – kliknij „Połącz z AsOne”.";
+
   // Marki z `navigator.userAgentData.brands`, od najbardziej szczegółowej.
   const BRANDS = [
     ["Microsoft Edge", "Edge"],
@@ -29,7 +33,20 @@
     return "Chromium";
   }
 
-  // Wynik `POST /pair`: `{ ok, token?, manual?, message }`. `status` 0 – brak połączenia. `manual` – pod adresem
+  // Sekundy przerwy z odpowiedzi AsOne: liczba całkowita 1–600, inaczej cała przerwa.
+  function retryAfter(body) {
+    const seconds = body && body.retry_after;
+    return Number.isInteger(seconds) && seconds >= 1 && seconds <= 600 ? seconds : DEFAULT_PAUSE;
+  }
+
+  // Komunikat w czasie przerwy po odmowie – Opcje odliczają w nim sekundy do zera.
+  function pauseMessage(code, seconds) {
+    const start = code === "rejected" ? "Połączenie odrzucone w oknie AsOne." : "Połączenie odrzucono przed chwilą.";
+    return `${start} Spróbuj ponownie za ${seconds} s.`;
+  }
+
+  // Wynik `POST /pair`: `{ ok, token?, manual?, message }`, a po odmowie w AsOne także `code` i `retryAfter`
+  // (sekundy przerwy). `status` 0 – brak połączenia. `manual` – pod adresem
   // jest odbiornik bez parowania, token trzeba wkleić w części „Zaawansowane”.
   function pairResult(status, data) {
     const body = data && typeof data === "object" ? data : {};
@@ -45,12 +62,13 @@
       return { ok: false, message: `AsOne nie odpowiada. ${RECEIVER_HINT}` };
     }
     switch (body.code) {
-      case "rejected":
-        return { ok: false, message: "Połączenie odrzucone w oknie AsOne." };
       case "busy":
         return { ok: false, message: "AsOne pyta już o inne połączenie – odpowiedz najpierw w oknie AsOne." };
-      case "cooldown":
-        return { ok: false, message: "Połączenie odrzucono przed chwilą – spróbuj za pół minuty." };
+      case "rejected":
+      case "cooldown": {
+        const seconds = retryAfter(body);
+        return { ok: false, code: body.code, retryAfter: seconds, message: pauseMessage(body.code, seconds) };
+      }
       case "timeout":
         return { ok: false, message: "Brak odpowiedzi w oknie AsOne – kliknij „Połącz z AsOne” jeszcze raz." };
       case "stopped":
@@ -71,7 +89,7 @@
     return { ok: false, message: body.error || `Błąd HTTP ${status}` };
   }
 
-  const api = { browserName, pairResult, RECEIVER_HINT };
+  const api = { browserName, pairResult, pauseMessage, PAUSE_OVER, RECEIVER_HINT };
 
   root.AsOnePairing = api;
   if (typeof module !== "undefined" && module.exports) {

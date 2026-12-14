@@ -13,6 +13,39 @@ const advanced = document.getElementById("advanced");
 function setStatus(text, ok) {
   statusEl.textContent = text;
   statusEl.className = ok === true ? "ok" : ok === false ? "err" : "";
+  delete statusEl.dataset.pause;
+  statusEl.removeAttribute("aria-busy");
+}
+
+let pauseTimer = null;
+
+// Przerwa po „Odrzuć” w AsOne: komunikat odlicza sekundy, a „Połącz z AsOne” jest zablokowane do zera. Czytnik
+// ekranu dostaje pierwszy i ostatni komunikat – kolejne sekundy przy `aria-busy`. Inny komunikat w tym czasie
+// (np. „Zapisano ustawienia.”) zostaje, a przycisk i tak odblokowuje się po przerwie.
+function startPause(code, seconds) {
+  clearInterval(pauseTimer);
+  const end = Date.now() + seconds * 1000;
+  pairBtn.disabled = true;
+  setStatus(AsOnePairing.pauseMessage(code, seconds), false);
+  statusEl.dataset.pause = "1";
+  pauseTimer = setInterval(() => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    const counting = statusEl.dataset.pause === "1";
+    if (left > 0) {
+      const text = AsOnePairing.pauseMessage(code, left);
+      if (counting && statusEl.textContent !== text) {
+        statusEl.setAttribute("aria-busy", "true");
+        statusEl.textContent = text;
+      }
+      return;
+    }
+    clearInterval(pauseTimer);
+    pauseTimer = null;
+    pairBtn.disabled = false;
+    if (counting) {
+      setStatus(AsOnePairing.PAUSE_OVER);
+    }
+  }, 250);
 }
 
 function bridgeUrlFromInput() {
@@ -87,7 +120,11 @@ async function pair() {
   } finally {
     lockSettings(false);
   }
-  setStatus(result.message, result.ok);
+  if (result.retryAfter) {
+    startPause(result.code, result.retryAfter);
+  } else {
+    setStatus(result.message, result.ok);
+  }
   if (result.manual) {
     // AsOne 0.1.37 albo mostek: token tylko ręcznie.
     advanced.open = true;
