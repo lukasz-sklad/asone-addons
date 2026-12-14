@@ -1,7 +1,7 @@
-// Chrome: service worker, image_variants.js przez importScripts. Firefox: zwykłe skrypty tła – image_variants.js
-// ładuje manifest (`background.scripts`) przed tym plikiem.
+// Chrome: service worker, image_variants.js i permissions.js przez importScripts. Firefox: zwykłe skrypty tła –
+// oba ładuje manifest (`background.scripts`) przed tym plikiem.
 if (typeof importScripts === "function") {
-  importScripts("image_variants.js");
+  importScripts("image_variants.js", "permissions.js");
 }
 
 const DEFAULT_BRIDGE_URL = "http://127.0.0.1:47321";
@@ -130,41 +130,8 @@ if (chrome.tabs?.onRemoved) {
   });
 }
 
-function originPatternForUrl(rawUrl) {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return `${parsed.origin}/*`;
-    }
-  } catch {
-    // ignorujemy nieprawidłowe URL-e
-  }
-  return null;
-}
-
-async function ensureOptionalOriginPermissions(urls, tabUrl) {
-  const list = Array.isArray(urls) ? urls : [urls];
-  const pageOrigin = originPatternForUrl(tabUrl);
-  const origins = [];
-  const seen = new Set();
-  for (const rawUrl of list) {
-    const targetOrigin = originPatternForUrl(rawUrl);
-    if (targetOrigin && targetOrigin !== pageOrigin && !seen.has(targetOrigin)) {
-      seen.add(targetOrigin);
-      origins.push(targetOrigin);
-    }
-  }
-  if (origins.length === 0 || !chrome.permissions) {
-    return;
-  }
-  try {
-    const already = await chrome.permissions.contains({ origins });
-    if (!already) {
-      await chrome.permissions.request({ origins });
-    }
-  } catch {
-    // brak zgody lub kontekstu — zostanie próba z karty lub CORS
-  }
+function ensureOptionalOriginPermissions(urls, tabUrl) {
+  return globalThis.AsOnePermissions.requestOrigins(chrome.permissions, urls, tabUrl);
 }
 
 let badgeTimer = null;

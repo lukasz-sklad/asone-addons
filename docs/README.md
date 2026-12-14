@@ -19,6 +19,7 @@ chrome-asone/          dodatek (Manifest V3), ładowany jako rozpakowany
   popup.html/.js/.css  okienko pod ikoną dodatku
   options.html/.js     ustawienia: „Połącz z AsOne”, ręcznie adres i token (mostek)
   pairing.js           nazwa przeglądarki i komunikaty parowania (`POST /pair`)
+  permissions.js       prośba o dostęp do domen ze zdjęciami (okienko i menu obrazu)
   content.js           skrypt wstrzykiwany do karty: obrazy strony i proponowana nazwa
   gallery.js           skrypt wstrzykiwany do karty: galeria produktu
   image_variants.js    adresy większych wersji, klucze obrazów, odczyt wymiarów z bajtów
@@ -38,7 +39,7 @@ tools/firefox/         test dodatku w Firefoksie w kontenerze Podman
 
 ```bash
 python3 -m unittest discover -s bridge -v                   # mostek
-node --test tests/test_image_variants.js tests/test_gallery.js tests/test_pairing.js  # dodatek (Node)
+node --test tests/test_image_variants.js tests/test_gallery.js tests/test_pairing.js tests/test_permissions.js  # dodatek (Node)
 tools/galeria/uruchom.sh --testy                            # galeria w Chromium (Podman)
 tools/firefox/uruchom.sh                                    # dodatek w Firefoksie (Podman)
 ```

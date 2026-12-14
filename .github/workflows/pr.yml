@@ -51,7 +51,7 @@ jobs:
           done
       - name: Testy wariantów obrazów, parserów wymiarów, kluczy galerii i parowania (Node)
         run: |
-          node --test tests/test_image_variants.js tests/test_gallery.js tests/test_pairing.js
+          node --test tests/test_image_variants.js tests/test_gallery.js tests/test_pairing.js tests/test_permissions.js
       - name: Wykrywanie galerii produktu na stronach testowych (Chromium)
         run: |
           python3 -m pip install --quiet playwright==1.66.0

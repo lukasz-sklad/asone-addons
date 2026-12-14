@@ -274,40 +274,8 @@ sendNameOnlyBtn.addEventListener("click", async () => {
   }
 });
 
-async function requestCrossOriginPermissions(urls) {
-  let pageOrigin = "";
-  try {
-    pageOrigin = new URL(currentTabUrl).origin;
-  } catch {
-    pageOrigin = "";
-  }
-  const origins = [];
-  const seen = new Set();
-  for (const raw of urls) {
-    try {
-      const parsed = new URL(raw);
-      if ((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.origin !== pageOrigin) {
-        const pattern = `${parsed.origin}/*`;
-        if (!seen.has(pattern)) {
-          seen.add(pattern);
-          origins.push(pattern);
-        }
-      }
-    } catch {
-      // ignorujemy
-    }
-  }
-  if (origins.length === 0 || !chrome.permissions) {
-    return;
-  }
-  try {
-    const hasAll = await chrome.permissions.contains({ origins });
-    if (!hasAll) {
-      await chrome.permissions.request({ origins });
-    }
-  } catch {
-    // użytkownik mógł odmówić — próbujemy dalej z karty / CORS
-  }
+function requestCrossOriginPermissions(urls) {
+  return globalThis.AsOnePermissions.requestOrigins(chrome.permissions, urls, currentTabUrl);
 }
 
 sendSelectedBtn.addEventListener("click", async () => {
