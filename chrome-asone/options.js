@@ -36,12 +36,20 @@ async function save() {
   return { bridgeUrl, token };
 }
 
+// Na czas czekania na zgodę – adres, token i przyciski zablokowane, żeby wynik parowania nie nadpisał
+// ustawień zapisanych w międzyczasie (adres jednego odbiornika z tokenem drugiego).
+function lockSettings(locked) {
+  for (const el of [pairBtn, saveBtn, testBtn, urlInput, tokenInput]) {
+    el.disabled = locked;
+  }
+}
+
 // „Połącz z AsOne”: AsOne pyta w oknie, a po „Zezwól” odsyła token tylko dla tego dodatku. Zapytanie idzie
 // ze strony Opcji, nie z okienka dodatku – okienko zamyka się, gdy AsOne wysuwa się na wierzch.
 async function pair() {
   const bridgeUrl = bridgeUrlFromInput();
   const manifest = chrome.runtime.getManifest();
-  pairBtn.disabled = true;
+  lockSettings(true);
   setStatus("Czekam na zgodę w oknie AsOne…");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PAIR_TIMEOUT_MS);
@@ -70,11 +78,14 @@ async function pair() {
       : AsOnePairing.pairResult(0, null);
   } finally {
     clearTimeout(timer);
-    pairBtn.disabled = false;
   }
-  if (result.token) {
-    await chrome.storage.local.set({ bridgeUrl, token: result.token });
-    tokenInput.value = result.token;
+  try {
+    if (result.token) {
+      await chrome.storage.local.set({ bridgeUrl, token: result.token });
+      tokenInput.value = result.token;
+    }
+  } finally {
+    lockSettings(false);
   }
   setStatus(result.message, result.ok);
   if (result.manual) {
