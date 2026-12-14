@@ -30,6 +30,10 @@
         return name;
       }
     }
+    // Firefox nie ma `userAgentData` – zostaje zwykły nagłówek przeglądarki.
+    if (/\bFirefox\//.test((nav && nav.userAgent) || "")) {
+      return "Firefox";
+    }
     return "Chromium";
   }
 

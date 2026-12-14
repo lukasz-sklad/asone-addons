@@ -52,7 +52,8 @@ się z nim przez sieć lokalną – to działa tak samo w przeglądarce z Flatpa
 - Mostek nasłuchuje wyłącznie na `127.0.0.1` (bez dostępu z sieci).
 - Każde żądanie wymaga tokenu `X-AsOne-Token` (64 znaki szesnastkowe, losowany przy instalacji), porównywanego
   w stałym czasie (`hmac.compare_digest`).
-- `POST /open` przyjmuje tylko nagłówek `Origin: chrome-extension://…`; strona internetowa dostaje 403.
+- `POST /open` przyjmuje tylko nagłówek `Origin: chrome-extension://…` albo (Firefox) `moz-extension://<uuid>`;
+  strona internetowa dostaje 403.
   `GET /health` dopuszcza brak nagłówka `Origin` (przeglądarki go nie dodają do GET z workera dodatku),
   ale obcy `Origin` też odrzuca.
 - Obrazy są rozpoznawane po sygnaturze bajtów, nie po nazwie ani typie MIME. Nazwy plików i katalogów są czyszczone

@@ -9,11 +9,21 @@
 | Klucze ujęć z nazw plików (`looseStem`) | `node --test tests/test_gallery.js` | Node 22+ |
 | Nazwa przeglądarki i komunikaty parowania z AsOne | `node --test tests/test_pairing.js` | Node 22+ |
 | Rozpoznawanie galerii w Chromium | `tools/galeria/uruchom.sh --testy` | Podman |
+| Dodatek w Firefoksie: manifest, „Połącz z AsOne”, galerie, wysyłka | `tools/firefox/uruchom.sh` | Podman |
 
 Testów galerii w Chromium nie trzeba uruchamiać w systemie: `uruchom.sh` buduje raz obraz kontenera
 z Playwright i Chromium (`tools/galeria/Containerfile`) i uruchamia testy w nim, bez sieci. Z zainstalowanym
 Playwright (`pip install playwright==1.66.0`, `python3 -m playwright install chromium`) działa też
 `python3 -m unittest discover -s tests/galeria -v`.
+
+Test w Firefoksie (`tests/firefox/test_firefox.py`) instaluje `chrome-asone/` jako dodatek tymczasowy w Firefoksie
+ESR bez okna (Selenium i geckodriver; obraz kontenera z `tools/firefox/Containerfile`, bez sieci). Udaje AsOne na
+`127.0.0.1:47321` i sprawdza nagłówek `Origin` oraz nazwę przeglądarki przy parowaniu, a na stronach testowych
+galerii robi to samo co okienko dodatku. Z Firefoksem, geckodriverem i Selenium w systemie działa też
+`python3 -m unittest discover -s tests/firefox -v` (ścieżki programów w zmiennych `FIREFOX` i `GECKODRIVER`).
+Wtedy adres `127.0.0.1:47321` musi być wolny: wyłącz w AsOne „Odbieraj zdjęcia z przeglądarki” i zatrzymaj mostek
+(`systemctl --user stop asone-bridge.service`, po testach `systemctl --user start asone-bridge.service`).
+Kontener z `uruchom.sh` ma własną sieć, więc tam nie trzeba niczego wyłączać.
 
 ### Strony testowe galerii (`tests/galeria/strony/`)
 
@@ -68,7 +78,8 @@ Narzędzie zachowuje dane JSON-LD i usuwa okna zgody na ciasteczka, które zasł
 ## CI (`.github/workflows/pr.yml`)
 
 Każdy pull request: testy mostka, składnia skryptów powłoki i Pythona, poprawność `manifest.json`, składnia JS,
-testy Node i testy galerii w Chromium (Playwright instalowany w zadaniu). Wynik: `gh pr checks <numer>`.
+testy Node, testy galerii w Chromium (Playwright instalowany w zadaniu) i test dodatku w Firefoksie (Firefox
+i geckodriver z obrazu GitHuba, Selenium instalowane w zadaniu). Wynik: `gh pr checks <numer>`.
 
 Automatyczny przegląd kodu (CodeRabbit, `.coderabbit.yaml`) komentuje po polsku. Ma osobne zasady dla mostka
 i dodatku – te same co w [mostek.md](mostek.md) i [dodatek.md](dodatek.md).

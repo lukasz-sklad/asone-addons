@@ -27,8 +27,9 @@ bridge/                mostek (Python 3, sama biblioteka standardowa)
   install.sh           konfiguracja z tokenem i usługa systemd --user
   asone-bridge.service wzór jednostki systemd
   test_bridge.py       testy mostka
-tests/                 testy dodatku (Node i Chromium)
+tests/                 testy dodatku (Node, Chromium i Firefox)
 tools/galeria/         sprawdzanie galerii w Chromium w kontenerze Podman
+tools/firefox/         test dodatku w Firefoksie w kontenerze Podman
 .github/workflows/     CI dla pull requestów
 .coderabbit.yaml       ustawienia automatycznego przeglądu kodu
 ```
@@ -39,6 +40,7 @@ tools/galeria/         sprawdzanie galerii w Chromium w kontenerze Podman
 python3 -m unittest discover -s bridge -v                   # mostek
 node --test tests/test_image_variants.js tests/test_gallery.js tests/test_pairing.js  # dodatek (Node)
 tools/galeria/uruchom.sh --testy                            # galeria w Chromium (Podman)
+tools/firefox/uruchom.sh                                    # dodatek w Firefoksie (Podman)
 ```
 
 Po zmianie plików dodatku wystarczy kliknąć **Odśwież** przy dodatku w `chrome://extensions`. Po zmianie mostka:

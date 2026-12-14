@@ -57,3 +57,7 @@ jobs:
           python3 -m pip install --quiet playwright==1.66.0
           python3 -m playwright install --with-deps chromium
           python3 -m unittest discover -s tests/galeria -v
+      - name: Dodatek w Firefoksie (manifest, parowanie, galerie, wysyłka)
+        run: |
+          python3 -m pip install --quiet selenium==4.27.1
+          GECKODRIVER="${GECKOWEBDRIVER:+$GECKOWEBDRIVER/geckodriver}" python3 -m unittest discover -s tests/firefox -v

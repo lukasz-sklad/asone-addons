@@ -1,4 +1,8 @@
-importScripts("image_variants.js");
+// Chrome: service worker, image_variants.js przez importScripts. Firefox: zwykłe skrypty tła – image_variants.js
+// ładuje manifest (`background.scripts`) przed tym plikiem.
+if (typeof importScripts === "function") {
+  importScripts("image_variants.js");
+}
 
 const DEFAULT_BRIDGE_URL = "http://127.0.0.1:47321";
 const MENU_NAME = "asone-send-name";

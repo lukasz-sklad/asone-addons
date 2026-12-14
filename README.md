@@ -1,6 +1,6 @@
 # AsOne – dodatek do przeglądarki
 
-Dodatek do Chrome i Brave, którym zaznaczasz na stronie zdjęcia produktu i jego nazwę, a potem jednym kliknięciem
+Dodatek do Chrome, Brave i Firefoksa, którym zaznaczasz na stronie zdjęcia produktu i jego nazwę, a potem jednym kliknięciem
 wysyłasz je do programu [AsOne](https://github.com/LucasTerg/AsOne). Zdjęcia trafiają do otwartego okna AsOne,
 gotowe do dalszej pracy.
 
@@ -16,6 +16,13 @@ AsOne 0.1.37 nie zna jeszcze **Połącz z AsOne**. Zamiast kroku 3 skopiuj token
 wklej go w Opcjach dodatku w części **Zaawansowane** i kliknij **Zapisz**.
 
 Połączone dodatki widać w AsOne w tej samej sekcji Preferencji. **Usuń** odcina dodatek od razu.
+
+### Firefox
+
+Potrzebny Firefox 140 lub nowszy i AsOne nowszy niż 0.1.37. Dopóki dodatku nie ma w katalogu dodatków Firefoksa,
+ładuje się go tymczasowo: otwórz `about:debugging#/runtime/this-firefox`, kliknij **Załaduj tymczasowy dodatek…**
+i wskaż plik `chrome-asone/manifest.json`. Dalej jak wyżej, od kroku 2. Firefox usuwa taki dodatek po zamknięciu –
+po ponownym załadowaniu połącz go z AsOne jeszcze raz.
 
 ### Gdy AsOne jest zamknięty (Linux)
 

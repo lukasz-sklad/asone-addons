@@ -1,0 +1,18 @@
+# Firefox ESR bez okna, geckodriver i Selenium – do tests/firefox (budowany przez uruchom.sh).
+FROM docker.io/library/debian:12
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends firefox-esr python3 python3-pip curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+# geckodriver z wydania Mozilli, sprawdzany sumą SHA-256.
+ARG GECKODRIVER=0.36.0
+ARG TARGETARCH
+RUN case "${TARGETARCH:-amd64}" in \
+      amd64) arch=linux64; sum=0bde38707eb0a686a20c6bd50f4adcc7d60d4f73c60eb83ee9e0db8f65823e04 ;; \
+      arm64) arch=linux-aarch64; sum=b5fd13fc8f05ca99292700896d43fa986747a01b5fdc77f7bfc88a3707dc4241 ;; \
+      *) echo "brak geckodrivera dla ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/geckodriver.tar.gz \
+       "https://github.com/mozilla/geckodriver/releases/download/v${GECKODRIVER}/geckodriver-v${GECKODRIVER}-${arch}.tar.gz" \
+    && echo "${sum}  /tmp/geckodriver.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/geckodriver.tar.gz -C /usr/local/bin && rm /tmp/geckodriver.tar.gz
+RUN pip3 install --no-cache-dir --break-system-packages selenium==4.27.1
