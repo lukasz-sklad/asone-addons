@@ -80,7 +80,10 @@
     const pathDirs = cleaned.filter((d) => d && !SIZE_WORD_ONLY.test(d));
     // …i z parametrami adresu innymi niż rozmiar (np. image.php?id=17).
     const resize = variants?.RESIZE_QUERY_PARAMS;
-    const query = [...parsed.searchParams]
+    // forEach zamiast `[...searchParams]`: w Firefoksie iterator adresu ze strony nie jest iterowalny.
+    const params = [];
+    parsed.searchParams.forEach((value, key) => params.push([key, value]));
+    const query = params
       .filter(([key]) => !resize?.has(key.toLowerCase()))
       .map(([key, value]) => `${key}=${value}`)
       .sort()

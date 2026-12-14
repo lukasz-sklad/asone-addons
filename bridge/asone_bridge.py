@@ -29,6 +29,15 @@ MAX_IMAGES = 100
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".avif", ".tif", ".tiff", ".bmp", ".gif"}
 DATA_URL_PREFIX_RE = re.compile(r"^data:image/[a-zA-Z0-9.+-]+;base64,", re.IGNORECASE)
+# Adres dodatku przeglądarki w nagłówku Origin – jak w AsOne: Chrome i pochodne (litery i cyfry) albo Firefox
+# (UUID losowany przy instalacji dodatku).
+EXTENSION_ORIGIN_RE = re.compile(
+    r"chrome-extension://[A-Za-z0-9]{1,64}|moz-extension://[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+)
+
+
+def is_extension_origin(origin: str | None) -> bool:
+    return bool(origin) and EXTENSION_ORIGIN_RE.fullmatch(origin) is not None
 
 
 def default_config_path() -> Path:
@@ -245,12 +254,12 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
 
     def _allowed_origin(self) -> tuple[bool, str | None]:
         origin = self.headers.get("Origin")
-        if origin and origin.startswith("chrome-extension://"):
+        if is_extension_origin(origin):
             return True, origin
         return False, origin
 
     def _send_cors_headers(self, origin: str | None) -> None:
-        if origin and origin.startswith("chrome-extension://"):
+        if is_extension_origin(origin):
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
 
@@ -272,7 +281,7 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self) -> None:
         origin = self.headers.get("Origin")
-        if not origin or not origin.startswith("chrome-extension://"):
+        if not is_extension_origin(origin):
             self._send_json(403, {"ok": False, "error": "Niedozwolony nagłówek Origin"})
             return
         self.send_response(204)
@@ -286,9 +295,9 @@ class BridgeRequestHandler(BaseHTTPRequestHandler):
         # Chrome i Brave nie dodają nagłówka Origin do GET z workera rozszerzenia, które ma
         # host_permissions do mostka (test połączenia w Opcjach). Dla GET brak nagłówka jest więc
         # dozwolony – dostęp i tak wymaga tokenu – a obca strona (Origin http(s)://…) dostaje 403.
-        # POST /open nadal wymaga Origin: chrome-extension://…
+        # POST /open nadal wymaga Origin dodatku (chrome-extension://… albo moz-extension://…).
         origin = self.headers.get("Origin")
-        if origin is not None and not origin.startswith("chrome-extension://"):
+        if origin is not None and not is_extension_origin(origin):
             self._send_json(403, {"ok": False, "error": "Niedozwolony nagłówek Origin"})
             return
         if not self._check_auth(origin):

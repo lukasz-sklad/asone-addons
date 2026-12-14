@@ -1,6 +1,7 @@
 # Dodatek przeglądarki (`chrome-asone/`)
 
 Manifest V3, bez zależności i bez kroku budowania – katalog ładuje się w przeglądarce jako rozpakowany dodatek.
+Ten sam katalog działa w Chrome i przeglądarkach na Chromium (Brave, Edge, Opera) oraz w Firefoksie (zob. [Firefox](#firefox)).
 
 ## Uprawnienia (`manifest.json`)
 
@@ -76,7 +77,8 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
 ### `options.js` – ustawienia
 
 - **„Połącz z AsOne”:** `POST /pair` ze strony Opcji z `{ browser, addon, version }` (nazwa przeglądarki
-  z `pairing.js`: `navigator.brave`, potem `navigator.userAgentData.brands`). AsOne pyta w swoim oknie i czeka
+  z `pairing.js`: `navigator.brave`, potem `navigator.userAgentData.brands`, a w Firefoksie – który nie ma
+  `userAgentData` – `navigator.userAgent`). AsOne pyta w swoim oknie i czeka
   na decyzję do 2 minut; po „Zezwól” odsyła token tylko dla tego dodatku, który trafia do `storage.local`.
   Zapytanie idzie ze strony Opcji, a nie z okienka – okienko dodatku zamyka się, gdy AsOne wysuwa się na
   wierzch. Zamknięcie Opcji zamyka też pytanie w AsOne.
@@ -108,6 +110,26 @@ for n in 48 128; do rsvg-convert -w $n -h $n "$SVG" -o chrome-asone/icons/icon$n
 | `getTabName` | `tabId`, `tabUrl` | `{ name }` |
 | `sendToAsOne` | `name`, `tabId`, `tabUrl`, `items: [{ url, variants }]` | odpowiedź mostka, `upgradedCount` (ile zdjęć wysłano w większej wersji), `failedCount` i `failedUrls` (pominięte) |
 | `testBridge` | `bridgeUrl`, `token` | odpowiedź `GET /health` (AsOne albo mostek) |
+
+## Firefox
+
+- **Manifest:** `background` ma `service_worker` (Chrome) i `scripts` (Firefox, który w Manifest V3 nie ma service
+  workera). Każda przeglądarka bierze swój klucz, a drugi pomija bez ostrzeżenia. W Firefoksie
+  `image_variants.js` ładuje się z `scripts`, a w Chrome przez `importScripts` – `background.js` woła je tylko
+  tam, gdzie istnieje.
+- **`browser_specific_settings.gecko`:** stały identyfikator `otworz-w-asone@asone.lmk.one` (wymagany do
+  podpisu i publikacji – po publikacji nie da się go zmienić) i Firefox od 140. Chrome pomija ten klucz.
+- **`data_collection_permissions: websiteContent`:** zdjęcia i nazwa produktu ze strony trafiają do AsOne,
+  czyli do programu poza przeglądarką. Mozilla liczy jako przekazanie danych wszystko, co wychodzi poza dodatek
+  i przeglądarkę, także gdy zostaje na tym samym komputerze, więc Firefox pokazuje to przy instalacji. Dodatek
+  niczego nie wysyła do internetu i nie zbiera danych o użytkowniku.
+- **`Origin`:** `moz-extension://<uuid>`. Firefox losuje UUID przy instalacji, więc po ponownej instalacji
+  AsOne widzi nowy dodatek i trzeba go połączyć od nowa. Jak w Chrome, `GET` z uprawnieniem do adresu odbiornika
+  idzie bez `Origin`. AsOne i mostek przyjmują oba rodzaje adresów.
+- **Skrypty na stronie:** w Firefoksie widzą obiekty strony przez osłonę (Xray). Iteratory `URLSearchParams`
+  (`for…of`, `entries()`, `keys()`, `[...params]`) nie są tam iterowalne, dlatego `image_variants.js`
+  i `gallery.js` czytają parametry adresu przez `forEach`.
+- **Testy:** `tools/firefox/uruchom.sh` (zob. [testy.md](testy.md)).
 
 ## Zasady w kodzie dodatku
 

@@ -17,7 +17,11 @@
     "http://*/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "scripts": [
+      "image_variants.js",
+      "background.js"
+    ]
   },
   "action": {
     "default_title": "Otwórz w AsOne",
@@ -35,5 +39,16 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "otworz-w-asone@asone.lmk.one",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "websiteContent"
+        ]
+      }
+    }
   }
 }

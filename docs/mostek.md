@@ -43,7 +43,8 @@ Instalator jest na razie tylko dla Linuksa z `systemd --user`.
 ## API
 
 Każde żądanie wymaga nagłówka `X-AsOne-Token`. Odpowiedzi to JSON z polem `ok`; przy błędzie także `error`.
-Odpowiedzi dla `chrome-extension://…` mają nagłówki CORS; `OPTIONS` (preflight) przechodzi tylko z takim `Origin`.
+Odpowiedzi dla `chrome-extension://…` i (Firefox) `moz-extension://<uuid>` mają nagłówki CORS; `OPTIONS` (preflight)
+przechodzi tylko z takim `Origin`.
 
 ### `GET /health`
 
@@ -52,7 +53,7 @@ Brak nagłówka `Origin` jest dopuszczony (przeglądarki go nie wysyłają z wor
 
 ### `POST /open`
 
-Wymaga `Origin: chrome-extension://…` i `Content-Length` (najwyżej 128 MiB).
+Wymaga `Origin: chrome-extension://…` albo `moz-extension://<uuid>` i `Content-Length` (najwyżej 128 MiB).
 
 ```json
 {

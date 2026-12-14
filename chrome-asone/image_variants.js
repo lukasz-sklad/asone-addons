@@ -129,10 +129,18 @@
     return null;
   }
 
+  // Pary [klucz, wartość] parametrów adresu, przez forEach. W Firefoksie skrypt na stronie widzi adresy przez osłonę
+  // (Xray), a iteratory `searchParams` (`for…of`, `entries()`, `keys()`) nie są tam iterowalne.
+  function queryPairs(urlObj) {
+    const pairs = [];
+    urlObj.searchParams.forEach((value, key) => pairs.push([key, value]));
+    return pairs;
+  }
+
   function stripResizeParams(urlObj) {
     const out = new URL(urlObj.href);
     const kept = [];
-    for (const [k, v] of out.searchParams.entries()) {
+    for (const [k, v] of queryPairs(out)) {
       if (!RESIZE_QUERY_PARAMS.has(k.toLowerCase())) {
         kept.push([k, v]);
       }
@@ -146,7 +154,7 @@
   }
 
   function hasProtectedParams(urlObj) {
-    for (const key of urlObj.searchParams.keys()) {
+    for (const [key] of queryPairs(urlObj)) {
       const lower = key.toLowerCase();
       if (PROTECTED_QUERY_PARAMS.has(lower) || lower.startsWith("x-amz-")) {
         return true;
@@ -226,7 +234,7 @@
     if (!urlObj) {
       return false;
     }
-    for (const key of urlObj.searchParams.keys()) {
+    for (const [key] of queryPairs(urlObj)) {
       if (RESIZE_QUERY_PARAMS.has(key.toLowerCase())) {
         return true;
       }
@@ -240,7 +248,7 @@
       return 0;
     }
     let maxVal = 0;
-    for (const [key, val] of urlObj.searchParams.entries()) {
+    for (const [key, val] of queryPairs(urlObj)) {
       const lower = key.toLowerCase();
       if (lower === "w" || lower === "h" || lower === "width" || lower === "height" || lower === "maxwidth" || lower === "maxheight") {
         const num = parseFloat(val);

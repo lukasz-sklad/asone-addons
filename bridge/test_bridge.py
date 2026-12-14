@@ -95,6 +95,18 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(status, 204)
         self.assertEqual(headers.get("Access-Control-Allow-Origin"), "chrome-extension://xyz")
 
+        # Firefox: moz-extension://<uuid>; inne zapisy adresu dodatku – 403.
+        firefox = "moz-extension://1b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d"
+        status, _, headers = self._req("OPTIONS", "/open", token=None, origin=firefox)
+        self.assertEqual(status, 204)
+        self.assertEqual(headers.get("Access-Control-Allow-Origin"), firefox)
+        status, payload, _ = self._req("GET", "/health", origin=firefox)
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        for bad in ("moz-extension://abc", "moz-extension://1B2C3D4E-5F60-4A1B-8C2D-3E4F5A6B7C8D", "chrome-extension://a/b"):
+            status, _, _ = self._req("OPTIONS", "/open", token=None, origin=bad)
+            self.assertEqual(status, 403, bad)
+
         status, payload, _ = self._req("GET", "/health")
         self.assertEqual(status, 200)
         self.assertTrue(payload["ok"])
