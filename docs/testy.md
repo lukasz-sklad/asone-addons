@@ -22,6 +22,8 @@ ESR bez okna (Selenium i geckodriver; obraz kontenera z `tools/firefox/Container
 losowym porcie `127.0.0.1` (adres trafia do ustawień dodatku), więc nie zajmuje 47321 i nie przechwyci zdjęć
 z dodatku w zwykłej przeglądarce. Sprawdza nagłówek `Origin` oraz nazwę przeglądarki przy parowaniu, pytanie
 o dostęp do domeny ze zdjęciami po kliknięciu, a na stronach testowych galerii robi to samo co okienko dodatku.
+Strony sklepu są pod innym adresem (`127.0.0.2`), a dodatek ma do nich dostęp tylko taki jak po kliknięciu ikony
+(`activeTab`). Firefox nie pozwala wtedy pobrać zdjęć z tła dodatku, więc wysyłka sprawdza pobieranie w karcie sklepu.
 Z Firefoksem, geckodriverem i Selenium w systemie działa też `python3 -m unittest discover -s tests/firefox -v`
 (ścieżki programów w zmiennych `FIREFOX` i `GECKODRIVER`).
 

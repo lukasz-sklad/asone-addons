@@ -288,16 +288,18 @@ async function fetchCandidatesViaTabOrWorker(tabId, candidateUrls) {
       const injected = await chrome.scripting.executeScript({
         target: { tabId },
         func: async (urls, maxBytes, timeoutMs) => {
-          const toBase64 = (buf) => {
-            const bytes = new Uint8Array(buf);
-            const chunk = 0x8000;
-            let binary = "";
-            for (let i = 0; i < bytes.length; i += chunk) {
-              binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-            }
-            return btoa(binary);
-          };
-
+          // Przez FileReader, nie przez bajty z `arrayBuffer()`: w Firefoksie skrypt w karcie nie może wołać metod
+          // tablicy bajtów z odpowiedzi (`Permission denied to access property "constructor"`).
+          const toBase64 = (blob) =>
+            new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const dataUrl = String(reader.result);
+                resolve(dataUrl.slice(dataUrl.indexOf(",") + 1));
+              };
+              reader.onerror = () => reject(reader.error);
+              reader.readAsDataURL(blob);
+            });
           return Promise.all(
             urls.map(async (url) => {
               const controller = new AbortController();
@@ -312,11 +314,11 @@ async function fetchCandidatesViaTabOrWorker(tabId, candidateUrls) {
                 if (declaredLen > maxBytes) {
                   return { url, ok: false };
                 }
-                const buf = await resp.arrayBuffer();
-                if (buf.byteLength === 0 || buf.byteLength > maxBytes) {
+                const blob = await resp.blob();
+                if (blob.size === 0 || blob.size > maxBytes) {
                   return { url, ok: false };
                 }
-                return { url, ok: true, data_base64: toBase64(buf) };
+                return { url, ok: true, data_base64: await toBase64(blob) };
               } catch {
                 return { url, ok: false };
               } finally {
