@@ -7,6 +7,7 @@ Każda strona to jeden typowy układ galerii. Komentarz na jej początku mówi, 
     ostatnie: /img/kubek-4.jpg      – fragment adresu ostatniego zdjęcia
     bez: /menu/, /polecane/         – fragmenty adresów, których w galerii nie może być
     warianty: kubek_1024.jpg        – fragment adresu, który musi być wśród wariantów któregoś zdjęcia
+    osobno: /701/, /702/            – fragmenty adresów różnych zdjęć: żadne zdjęcie galerii nie ma dwóch z nich
     rozmiary: {"_128": [128, 128]}  – wymiary obrazków, których adres zawiera dany fragment
 
 Strony i obrazki są pod https://sklep.test/ i nie wychodzą do sieci: obrazki to szare PNG generowane przez test
@@ -50,7 +51,7 @@ def gray_png(width: int, height: int) -> bytes:
 def expectations(html: str) -> dict:
     comment = re.search(r"<!--(.*?)-->", html, re.S).group(1)
     found = {}
-    for key in ("galeria", "pierwsze", "ostatnie", "bez", "warianty", "rozmiary"):
+    for key in ("galeria", "pierwsze", "ostatnie", "bez", "warianty", "osobno", "rozmiary"):
         match = re.search(rf"^\s*{key}:\s*(.+?)\s*$", comment, re.M)
         if match:
             found[key] = match.group(1)
@@ -60,6 +61,7 @@ def expectations(html: str) -> dict:
         "last": found.get("ostatnie"),
         "absent": [part.strip() for part in found.get("bez", "").split(",") if part.strip()],
         "variant": found.get("warianty"),
+        "separate": [part.strip() for part in found.get("osobno", "").split(",") if part.strip()],
         "sizes": json.loads(found.get("rozmiary", "{}")),
     }
 
@@ -131,6 +133,10 @@ class GalleryTest(unittest.TestCase):
                     self.assertFalse([u for u in every_url if absent in u], f"w galerii nie może być {absent}")
                 if expected["variant"]:
                     self.assertTrue([u for u in every_url if expected["variant"] in u], f"brak wariantu {expected['variant']}")
+                for item in gallery:
+                    item_urls = [item["url"], *item["variants"]]
+                    mixed = [part for part in expected["separate"] if any(part in u for u in item_urls)]
+                    self.assertLessEqual(len(mixed), 1, f"jedno zdjęcie z {mixed}: {item_urls}")
                 # Zwykła lista obrazów strony zostaje (popup pokazuje ją pod galerią).
                 self.assertGreaterEqual(len(result["images"]), len(gallery))
 
