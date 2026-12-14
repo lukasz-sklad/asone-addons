@@ -142,16 +142,25 @@ class Receiver(BaseHTTPRequestHandler):
             self.reply(200, {"ok": True, "opened": len(body.get("images", []))})
 
 
-def serve(handler: type, port: int) -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server
+# Adres AsOne i mostka. Leży w zakresie portów, które system przydziela losowo – serwery testu nigdy go nie biorą.
+ASONE_PORT = 47321
+
+
+def serve(handler: type) -> ThreadingHTTPServer:
+    """Serwer na wolnym porcie 127.0.0.1, innym niż port AsOne."""
+    for _ in range(20):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        if server.server_address[1] != ASONE_PORT:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            return server
+        server.server_close()
+    raise RuntimeError(f"System uparcie przydziela port {ASONE_PORT}")
 
 
 class FirefoxTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.servers = [serve(Receiver, 0), serve(Shop, 0)]
+        cls.servers = [serve(Receiver), serve(Shop)]
         cls.receiver = f"http://127.0.0.1:{cls.servers[0].server_address[1]}"
         cls.shop = f"http://127.0.0.1:{cls.servers[1].server_address[1]}"
         options = Options()
