@@ -27,6 +27,7 @@ czego test oczekuje:
      ostatnie: /zdjecia/fotel-4.jpg   fragment adresu ostatniego zdjęcia
      bez: /ikony/, /promocja/         fragmenty adresów, których nie może być w galerii (także wśród wariantów)
      warianty: komplet_1024.jpg       fragment adresu, który musi być wśród wariantów
+     osobno: /701/, /702/             fragmenty adresów różnych zdjęć – żadne zdjęcie galerii nie ma dwóch z nich
      rozmiary: {"/ikony/": [364, 158]}  wymiary obrazków, których adres zawiera fragment -->
 ```
 

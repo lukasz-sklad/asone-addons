@@ -560,24 +560,35 @@
         byList.get(group.found.list).push(i);
       });
       for (const indexes of byList.values()) {
-        const numbers = indexes.map((i) => {
-          const cell = groups[i].found.cell;
-          const attr = SLIDE_INDEX.find((name) => cell.hasAttribute(name));
-          const value = attr ? Number(cell.getAttribute(attr)) : NaN;
-          return Number.isInteger(value) && value >= 0 ? value : null;
-        });
-        if (indexes.length < 2 || numbers.includes(null)) continue;
-        const sorted = indexes.map((i, k) => [numbers[k], k]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-        sorted.forEach(([, k], position) => {
-          orders[indexes[k]] = indexes[position];
+        inSlideOrder(groups, indexes).forEach((i, position) => {
+          orders[i] = indexes[position];
         });
       }
       return orders;
     }
 
     /**
+     * Grupy jednej listy (`indexes`, w kolejności na stronie) według numerów slajdów, gdy każda komórka listy ma
+     * poprawny numer; inaczej bez zmian.
+     */
+    function inSlideOrder(groups, indexes) {
+      const numbers = indexes.map((i) => {
+        const cell = groups[i].found.cell;
+        const attr = SLIDE_INDEX.find((name) => cell.hasAttribute(name));
+        const value = attr ? Number(cell.getAttribute(attr)) : NaN;
+        return Number.isInteger(value) && value >= 0 ? value : null;
+      });
+      if (numbers.includes(null)) return indexes;
+      return indexes
+        .map((i, k) => [numbers[k], k, i])
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+        .map(([, , i]) => i);
+    }
+
+    /**
      * Slajdy i miniatury o różnych adresach (np. …/f1.jpg i …/f4.jpg): dwie listy po tyle samo ujęć (co najmniej
-     * trzy), bez wspólnych ujęć, jedna z dużymi, druga z małymi obrazami – łączone parami według kolejności.
+     * trzy), bez wspólnych ujęć, jedna z dużymi, druga z małymi obrazami – łączone parami według kolejności: numerów
+     * slajdów, jeśli każda komórka listy go ma (slider w pętli przestawia slajdy w kodzie strony), inaczej na stronie.
      */
     function pairParallelLists(groups, find, union) {
       const byList = new Map();
@@ -589,8 +600,8 @@
         byList.get(found.list).push(i);
       });
       const side = (i) => Math.max(0, ...groups[i].variants.map((v) => Math.max(v.width, v.height)));
-      // Ujęcia listy: po jednym na korzeń (kilka obrazów jednego slajdu to jedno ujęcie), w kolejności.
-      const rootsOf = (indexes) => [...new Set(indexes.map(find))];
+      // Ujęcia listy: po jednym na korzeń (kilka obrazów jednego slajdu to jedno ujęcie), w kolejności slajdów.
+      const rootsOf = (indexes) => [...new Set(inSlideOrder(groups, indexes).map(find))];
       const lists = [...byList.values()].map(rootsOf).filter((roots) => roots.length >= 3);
       for (let a = 0; a < lists.length; a += 1) {
         for (let b = a + 1; b < lists.length; b += 1) {

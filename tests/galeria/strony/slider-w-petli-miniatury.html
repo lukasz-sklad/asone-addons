@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- Slider w pętli z miniaturami: slajdy w kodzie w kolejności 3, 1, 2 (numery slajdów), miniatury 1, 2, 3 bez
+     numerów. Slajdy i miniatury mają różne nazwy plików, więc łączy je tylko parowanie list – według numerów
+     slajdów, nie według kolejności w kodzie.
+     galeria: 3
+     pierwsze: /701/duze.jpg
+     osobno: /701/, /702/, /703/
+     rozmiary: {"duze.jpg": [1000, 1000], "male.jpg": [200, 200]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Czajnik stalowy</title>
+<style>
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .okno { width: 500px; overflow: hidden; }
+  .tasma { display: flex; transform: translateX(-500px); }
+  .slajd { flex: 0 0 500px; }
+  .slajd img { width: 500px; height: 500px; display: block; }
+  .miniatury { display: flex; gap: 6px; margin-top: 6px; }
+  .miniatury img { width: 100px; height: 100px; }
+</style>
+</head>
+<body>
+<div class="produkt">
+  <div class="zdjecia">
+    <div class="okno">
+      <div class="tasma">
+        <div class="slajd" data-swiper-slide-index="2"><img src="https://sklep.test/zdjecia/703/duze.jpg" alt=""></div>
+        <div class="slajd" data-swiper-slide-index="0"><img src="https://sklep.test/zdjecia/701/duze.jpg" alt=""></div>
+        <div class="slajd" data-swiper-slide-index="1"><img src="https://sklep.test/zdjecia/702/duze.jpg" alt=""></div>
+      </div>
+    </div>
+    <div class="miniatury">
+      <div class="mini"><img src="https://sklep.test/zdjecia/701/male.jpg" alt=""></div>
+      <div class="mini"><img src="https://sklep.test/zdjecia/702/male.jpg" alt=""></div>
+      <div class="mini"><img src="https://sklep.test/zdjecia/703/male.jpg" alt=""></div>
+    </div>
+  </div>
+  <div class="opis">
+    <h1>Czajnik stalowy</h1>
+    <p>129 zł</p>
+    <form action="/koszyk"><button>Do koszyka</button></form>
+  </div>
+</div>
+</body>
+</html>
