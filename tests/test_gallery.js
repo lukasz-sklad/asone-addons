@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../chrome-asone/gallery.js");
 
-const { looseStem, sizeSwap, applySwap } = globalThis.AsOneGallery;
+const { looseStem, namesAcrossCells, sizeSwap, applySwap } = globalThis.AsOneGallery;
 const same = (a, b, shared) => assert.equal(looseStem(a, shared), looseStem(b, shared), `${a} ≠ ${b}`);
 const different = (a, b, shared) => assert.notEqual(looseStem(a, shared), looseStem(b, shared), `${a} = ${b}`);
 
@@ -31,6 +31,41 @@ test("Ta sama nazwa w katalogach z numerami zdjęć – klucz z katalogiem", () 
   const shared = new Set(["lampka-nocna"]);
   same("https://s.test/101-large_default/lampka-nocna.jpg", "https://s.test/101-cart_default/lampka-nocna.jpg", shared);
   different("https://s.test/101-large_default/lampka-nocna.jpg", "https://s.test/102-large_default/lampka-nocna.jpg", shared);
+});
+
+test("Ta sama nazwa w katalogach ze skrótem w różnych slajdach – klucz ze skrótem", () => {
+  const url = (hash, size) => `https://s.test/foto/${hash}/fotel-bujany,5512_${size}.jpg`;
+  const [h1, h2, h3] = ["0f3a9c2e7b41d856a0c4e9f2", "9b2c71e04fd8a3c65e1f0a7d", "4e8d06a1c3f7b92d58a0e6c1"];
+  const slides = { id: "slajdy" };
+  const group = (cell, list, u, width = 0, height = 0, extra = {}) => ({
+    variants: [{ url: u, width, height }],
+    found: { cell, list },
+    ...extra,
+  });
+  // Trzy slajdy jednej listy, wymiary znane albo jeszcze nie (leniwe wczytywanie).
+  const shared = namesAcrossCells([
+    group("s1", slides, url(h1, 5), 800, 1200),
+    group("s2", slides, url(h2, 5), 790, 1190),
+    group("s3", slides, url(h3, 5)),
+  ]);
+  assert.deepEqual([...shared], ["fotel-bujany,5512_5"]);
+  different(url(h1, 5), url(h2, 5), shared);
+  same(url(h1, 5), url(h1, 5), shared);
+  // Bez tego układu skrót dalej nie odróżnia ujęć (bywa inny dla każdego rozmiaru zdjęcia).
+  same(url(h1, 5), url(h2, 5));
+
+  const none = (groups) => assert.equal(namesAcrossCells(groups).size, 0);
+  // Jeden slajd (duże zdjęcie i powiększenie), klon slajdu, różne listy, wyraźnie różne wymiary.
+  none([group("s1", slides, url(h1, 5)), group("s1", slides, url(h2, 5))]);
+  none([group("s1", slides, url(h1, 5)), group("s2", slides, url(h2, 5), 0, 0, { clone: true })]);
+  none([group("s1", slides, url(h1, 5)), group("m1", { id: "miniatury" }, url(h2, 5))]);
+  none([group("s1", slides, url(h1, 5), 800, 1200), group("s2", slides, url(h2, 5), 80, 120)]);
+  none([group("s1", null, url(h1, 5)), { variants: [{ url: url(h2, 5), width: 0, height: 0 }], found: null }]);
+  // Katalogi bez skrótu – tym zajmuje się sharedNames.
+  none([
+    group("s1", slides, "https://s.test/101-large_default/lampka-nocna.jpg"),
+    group("s2", slides, "https://s.test/102-large_default/lampka-nocna.jpg"),
+  ]);
 });
 
 test("Krótka albo ogólna nazwa – klucz z całej ścieżki", () => {

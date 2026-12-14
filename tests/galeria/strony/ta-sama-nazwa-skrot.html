@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Wszystkie zdjęcia nazwane jak produkt, każde w katalogu ze skrótem (hash) zdjęcia: slajd …/<skrót>/…_5.jpg,
+     miniatura …/<skrót>/…_1.jpg. Ta sama nazwa w różnych slajdach jednej listy to różne zdjęcia, nie rozmiary.
+     galeria: 4
+     pierwsze: /0f3a9c2e7b41d856a0c4e9f21b7d3a65/
+     rozmiary: {"_5.jpg": [800, 1200], "_1.jpg": [80, 120]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Fotel bujany welurowy</title>
+<style>
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .zdjecia { width: 420px; }
+  .slajdy { display: flex; overflow: hidden; width: 400px; }
+  .slajd { flex: 0 0 400px; }
+  .slajd img { width: 400px; height: 600px; }
+  .miniatury { display: flex; gap: 6px; }
+  .miniatury img { width: 60px; height: 90px; }
+</style>
+</head>
+<body>
+<div class="produkt">
+  <div class="zdjecia">
+    <div class="slajdy">
+      <div class="slajd"><img src="https://sklep.test/foto/0f3a9c2e7b41d856a0c4e9f21b7d3a65/fotel-bujany-welurowy,5512_5.jpg" alt="Fotel bujany welurowy"></div>
+      <div class="slajd"><img src="https://sklep.test/foto/9b2c71e04fd8a3c65e1f0a7d42b9c863/fotel-bujany-welurowy,5512_5.jpg" alt="Fotel bujany welurowy" loading="lazy"></div>
+      <div class="slajd"><img src="https://sklep.test/foto/4e8d06a1c3f7b92d58a0e6c13f74b2a9/fotel-bujany-welurowy,5512_5.jpg" alt="Fotel bujany welurowy" loading="lazy"></div>
+      <div class="slajd"><img src="https://sklep.test/foto/c71a5f3e2b09d48e6a1c7f05d3b2e984/fotel-bujany-welurowy,5512_5.jpg" alt="Fotel bujany welurowy" loading="lazy"></div>
+    </div>
+    <div class="miniatury">
+      <button><img src="https://sklep.test/foto/0f3a9c2e7b41d856a0c4e9f21b7d3a65/fotel-bujany-welurowy,5512_1.jpg" alt=""></button>
+      <button><img src="https://sklep.test/foto/9b2c71e04fd8a3c65e1f0a7d42b9c863/fotel-bujany-welurowy,5512_1.jpg" alt=""></button>
+      <button><img src="https://sklep.test/foto/4e8d06a1c3f7b92d58a0e6c13f74b2a9/fotel-bujany-welurowy,5512_1.jpg" alt=""></button>
+      <button><img src="https://sklep.test/foto/c71a5f3e2b09d48e6a1c7f05d3b2e984/fotel-bujany-welurowy,5512_1.jpg" alt=""></button>
+    </div>
+  </div>
+  <div class="opis">
+    <h1>Fotel bujany welurowy</h1>
+    <p>1299 zł</p>
+    <form action="/koszyk"><button>Do koszyka</button></form>
+  </div>
+</div>
+</body>
+</html>

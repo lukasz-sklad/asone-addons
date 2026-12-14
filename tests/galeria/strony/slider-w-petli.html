@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Slider w pętli: ostatni slajd (numer 3) stoi w kodzie przed pierwszym, taśma przesunięta tak, że w oknie widać
+     slajd 0. Slajdy poza oknem mają ten sam rozmiar co widoczny, ale są przycięte. Galeria zaczyna się od
+     widocznego slajdu, a kolejność idzie za numerami slajdów.
+     galeria: 4
+     pierwsze: komoda-debowa-1.jpg
+     ostatnie: komoda-debowa-4.jpg
+     rozmiary: {"komoda-debowa": [800, 1000]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Komoda dębowa</title>
+<style>
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .okno { width: 400px; overflow: hidden; }
+  .tasma { display: flex; transform: translateX(-400px); }
+  .slajd { flex: 0 0 400px; }
+  .slajd img { width: 400px; height: 500px; display: block; }
+</style>
+</head>
+<body>
+<div class="produkt">
+  <div class="okno">
+    <div class="tasma">
+      <div class="slajd" data-swiper-slide-index="3"><img src="https://sklep.test/zdjecia/komoda-debowa-4.jpg" alt=""></div>
+      <div class="slajd" data-swiper-slide-index="0"><img src="https://sklep.test/zdjecia/komoda-debowa-1.jpg" alt=""></div>
+      <div class="slajd" data-swiper-slide-index="1"><img src="https://sklep.test/zdjecia/komoda-debowa-2.jpg" alt=""></div>
+      <div class="slajd" data-swiper-slide-index="2"><img src="https://sklep.test/zdjecia/komoda-debowa-3.jpg" alt=""></div>
+    </div>
+  </div>
+  <div class="opis">
+    <h1>Komoda dębowa</h1>
+    <p>1899 zł</p>
+    <form action="/koszyk"><button>Do koszyka</button></form>
+  </div>
+</div>
+</body>
+</html>

@@ -24,6 +24,7 @@ czego test oczekuje:
 <!-- Opis układu.
      galeria: 4                       liczba zdjęć w galerii
      pierwsze: /zdjecia/fotel-1.jpg   fragment adresu pierwszego zdjęcia
+     ostatnie: /zdjecia/fotel-4.jpg   fragment adresu ostatniego zdjęcia
      bez: /ikony/, /promocja/         fragmenty adresów, których nie może być w galerii (także wśród wariantów)
      warianty: komplet_1024.jpg       fragment adresu, który musi być wśród wariantów
      rozmiary: {"/ikony/": [364, 158]}  wymiary obrazków, których adres zawiera fragment -->

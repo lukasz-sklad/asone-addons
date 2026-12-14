@@ -6,7 +6,8 @@
 //    przycisku zakupu – galeria to osobna kolumna albo blok obok opisu produktu.
 // 3. Zdjęcia: wszystko w kontenerze – slajdy, miniatury, linki do powiększeń, atrybuty data-*. Miniaturę
 //    i duże zdjęcie tego samego ujęcia łączy wspólny klucz adresu albo ta sama nazwa pliku bez znaczników
-//    rozmiaru. Z par miniatura–duże zdjęcie odczytuje zamianę rozmiaru w adresie (np. _128 → _1024)
+//    rozmiaru (a gdy wszystkie zdjęcia mają tę samą nazwę, każde w katalogu ze skrótem – także skrót, jeśli
+//    stoją w różnych slajdach). Z par miniatura–duże zdjęcie odczytuje zamianę rozmiaru w adresie (np. _128 → _1024)
 //    i proponuje ją miniaturom, których duża wersja nie jest wczytana na stronie.
 //
 // Uruchamiany razem z content.js (popup.js: chrome.scripting.executeScript). Widzi tylko DOM strony, nie jej
@@ -70,7 +71,9 @@
     const rawLast = (segments[segments.length - 1] || "").toLowerCase();
     let dir = cleaned[cleaned.length - 1] || "";
     const idWithSize = dir !== rawLast && /^\d+$/.test(dir);
-    if (/^[0-9a-f]{16,}$/.test(dir) || (!idWithSize && SIZE_ONLY.test(dir))) dir = "";
+    // Skrót osobno: odróżnia ujęcia tylko wtedy, gdy wskaże to układ strony ([namesAcrossCells]).
+    const hash = /^[0-9a-f]{16,}$/.test(dir) ? dir : "";
+    if (hash || (!idWithSize && SIZE_ONLY.test(dir))) dir = "";
     // Krótka albo ogólna nazwa (1.jpg, f1.jpg, thumbnail.jpg) nie odróżnia ujęć – klucz z całej ścieżki, z numerami
     // katalogów (lepiej nie połączyć dwóch rozmiarów zdjęcia, niż skleić różne zdjęcia w jedno).
     const short = name.length < 8 || GENERIC_NAME.test(name);
@@ -82,7 +85,7 @@
       .map(([key, value]) => `${key}=${value}`)
       .sort()
       .join("&");
-    return { name, dir, short, path: `${pathDirs.join("/")}/${name}${query ? `?${query}` : ""}` };
+    return { name, dir, hash, short, path: `${pathDirs.join("/")}/${name}${query ? `?${query}` : ""}` };
   }
 
   /** Klucz ujęcia z nazwy pliku: sama nazwa, a gdy nie wystarcza (powtarza się w kilku katalogach) – z katalogiem. */
@@ -90,7 +93,7 @@
     const parts = stemParts(url);
     if (!parts) return null;
     if (parts.short) return parts.path;
-    if (sharedNames?.has(parts.name)) return `${parts.dir}/${parts.name}`;
+    if (sharedNames?.has(parts.name)) return `${parts.dir || parts.hash}/${parts.name}`;
     return parts.name;
   }
 
@@ -105,6 +108,39 @@
       dirsByName.get(parts.name).add(parts.dir);
     }
     return new Set([...dirsByName].filter(([, dirs]) => dirs.size > 1).map(([name]) => name));
+  }
+
+  /**
+   * Nazwy plików, które w jednej liście (slajdy, miniatury) stoją w różnych komórkach pod różnymi katalogami
+   * ze skrótem – np. wszystkie zdjęcia produktu nazwane jak produkt, każde w katalogu ze swoim skrótem. Różne
+   * komórki listy to różne ujęcia, więc tu skrót je odróżnia. Bez pary o wyraźnie różnych wymiarach – to raczej
+   * dwa rozmiary jednego zdjęcia (skrót bywa inny dla każdego rozmiaru). `groups`: `{ variants, found, clone }`,
+   * `found` – `{ cell, list }` z listCell albo null.
+   */
+  function namesAcrossCells(groups) {
+    const byList = new Map();
+    const names = new Set();
+    for (const group of groups) {
+      if (!group.found || group.clone) continue;
+      const { cell, list } = group.found;
+      if (!byList.has(list)) byList.set(list, new Map());
+      const seen = byList.get(list);
+      for (const v of group.variants) {
+        if (v.placeholder) continue;
+        const parts = stemParts(v.url);
+        if (!parts || parts.short || !parts.hash) continue;
+        const side = Math.max(v.width, v.height);
+        const earlier = seen.get(parts.name) || [];
+        for (const other of earlier) {
+          if (other.cell === cell || other.hash === parts.hash) continue;
+          if (side && other.side && Math.max(side, other.side) > 1.5 * Math.min(side, other.side)) continue;
+          names.add(parts.name);
+        }
+        earlier.push({ cell, hash: parts.hash, side });
+        seen.set(parts.name, earlier);
+      }
+    }
+    return names;
   }
 
   /**
@@ -328,6 +364,27 @@
       return style.visibility !== "hidden" && Number(style.opacity) > 0.05;
     }
 
+    /**
+     * Jaka część obrazka nie jest przycięta przez przodków z `overflow` innym niż `visible` – np. slajd
+     * przesunięty poza okno slidera ma 0, widoczny slajd 1.
+     */
+    function visibleFraction(el) {
+      const rect = el.getBoundingClientRect();
+      let [left, right, top, bottom] = [rect.left, rect.right, rect.top, rect.bottom];
+      for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        const clipX = style.overflowX !== "visible";
+        const clipY = style.overflowY !== "visible";
+        if (!clipX && !clipY) continue;
+        const box = node.getBoundingClientRect();
+        if (clipX) [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
+        if (clipY) [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
+        if (right <= left || bottom <= top) return 0;
+      }
+      const area = rect.width * rect.height;
+      return area > 0 ? ((right - left) * (bottom - top)) / area : 0;
+    }
+
     function productTitle() {
       for (const h1 of document.querySelectorAll("h1")) {
         if (!h1.closest(OUTSIDE) && h1.textContent.trim() && isShown(h1)) return h1;
@@ -338,6 +395,7 @@
     /**
      * Zdjęcie produktu w treści strony: pasujące do og:image / JSON-LD, inaczej największe przy nazwie produktu
      * (albo w górnej części strony). Bez pasków (banery) i bez obrazów z nagłówka, menu i stopki strony.
+     * Widoczne mają pierwszeństwo przed przyciętymi – slajd poza oknem slidera wygrywa tylko, gdy nie ma innych.
      */
     function findAnchor(hints, title) {
       const hintKeys = new Set(hints.map(keyOf));
@@ -360,7 +418,7 @@
         const near = distance < window.innerHeight;
         if (!matches && !near) continue;
         const kind = matches ? "hint" : "largest";
-        const score = area * (near ? 2 : 1);
+        const score = area * (near ? 2 : 1) * Math.max(visibleFraction(img), 0.01);
         if (score > bestScore[kind]) {
           bestScore[kind] = score;
           best[kind] = { img, source: kind };
@@ -449,7 +507,9 @@
         }
       }
       // Łączenie grup (union-find) po kluczu adresu i po nazwie pliku.
+      for (const group of groups) group.found = listCell(group.el, container);
       const shared = sharedNames(groups.flatMap((g) => g.variants.map((v) => v.url)));
+      for (const name of namesAcrossCells(groups)) shared.add(name);
       const parent = groups.map((_, i) => i);
       const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
       const union = (i, j) => {
@@ -466,7 +526,8 @@
           }
         }
       });
-      pairParallelLists(groups, container, find, union);
+      pairParallelLists(groups, find, union);
+      const orders = slideOrder(groups);
       const merged = new Map();
       groups.forEach((group, i) => {
         const root = find(i);
@@ -475,19 +536,49 @@
         item.variants.push(...group.variants);
         item.els.push(group.el);
         if (group.list) item.lists.add(group.list);
-        if (!group.clone) item.order = Math.min(item.order, i);
+        if (!group.clone) item.order = Math.min(item.order, orders[i]);
       });
       return Array.from(merged.values());
+    }
+
+    const SLIDE_INDEX = ["data-swiper-slide-index", "data-slick-index"];
+
+    /**
+     * Kolejność grup: miejsce na stronie, a w liście, której każda komórka ma numer slajdu (slider w pętli
+     * przenosi ostatni slajd przed pierwszy) – według numerów, na miejscach zajmowanych przez tę listę.
+     */
+    function slideOrder(groups) {
+      const orders = groups.map((_, i) => i);
+      const byList = new Map();
+      groups.forEach((group, i) => {
+        if (!group.found || group.clone) return;
+        if (!byList.has(group.found.list)) byList.set(group.found.list, []);
+        byList.get(group.found.list).push(i);
+      });
+      for (const indexes of byList.values()) {
+        const numbers = indexes.map((i) => {
+          const cell = groups[i].found.cell;
+          const attr = SLIDE_INDEX.find((name) => cell.hasAttribute(name));
+          const value = attr ? Number(cell.getAttribute(attr)) : NaN;
+          return Number.isInteger(value) && value >= 0 ? value : null;
+        });
+        if (indexes.length < 2 || numbers.includes(null)) continue;
+        const sorted = indexes.map((i, k) => [numbers[k], k]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        sorted.forEach(([, k], position) => {
+          orders[indexes[k]] = indexes[position];
+        });
+      }
+      return orders;
     }
 
     /**
      * Slajdy i miniatury o różnych adresach (np. …/f1.jpg i …/f4.jpg): dwie listy po tyle samo ujęć (co najmniej
      * trzy), bez wspólnych ujęć, jedna z dużymi, druga z małymi obrazami – łączone parami według kolejności.
      */
-    function pairParallelLists(groups, container, find, union) {
+    function pairParallelLists(groups, find, union) {
       const byList = new Map();
       groups.forEach((group, i) => {
-        const found = listCell(group.el, container);
+        const found = group.found;
         group.list = found?.list || null;
         if (!found || group.clone) return;
         if (!byList.has(found.list)) byList.set(found.list, []);
@@ -659,5 +750,5 @@
     return { findProductGallery };
   }
 
-  globalThis.AsOneGallery = { create, looseStem, sizeSwap, applySwap };
+  globalThis.AsOneGallery = { create, looseStem, namesAcrossCells, sizeSwap, applySwap };
 })();
