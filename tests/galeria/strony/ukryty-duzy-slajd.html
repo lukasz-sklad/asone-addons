@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Slider bez wskazań strony (bez og:image): w oknie widać pierwszy slajd, drugi – dużo większy – stoi w całości
+     poza oknem. Główne zdjęcie to widoczny slajd, nie największy ukryty.
+     galeria: 2
+     pierwsze: fotel-rattanowy-1.jpg
+     ostatnie: fotel-rattanowy-2.jpg -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Fotel rattanowy</title>
+<style>
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .okno { width: 300px; height: 300px; overflow: hidden; }
+  .tasma { display: flex; }
+  .slajd img { display: block; }
+  .slajd:first-child img { width: 300px; height: 300px; }
+  .slajd:last-child img { width: 3200px; height: 3200px; }
+</style>
+</head>
+<body>
+<div class="produkt">
+  <div class="okno">
+    <div class="tasma">
+      <div class="slajd"><img src="https://sklep.test/zdjecia/fotel-rattanowy-1.jpg" alt=""></div>
+      <div class="slajd"><img src="https://sklep.test/zdjecia/fotel-rattanowy-2.jpg" alt=""></div>
+    </div>
+  </div>
+  <div class="opis">
+    <h1>Fotel rattanowy</h1>
+    <p>749 zł</p>
+    <form action="/koszyk"><button>Do koszyka</button></form>
+  </div>
+</div>
+</body>
+</html>

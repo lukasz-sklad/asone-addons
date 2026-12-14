@@ -60,6 +60,24 @@ test("Ta sama nazwa w katalogach ze skrótem w różnych slajdach – klucz ze s
   none([group("s1", slides, url(h1, 5)), group("s2", slides, url(h2, 5), 0, 0, { clone: true })]);
   none([group("s1", slides, url(h1, 5)), group("m1", { id: "miniatury" }, url(h2, 5))]);
   none([group("s1", slides, url(h1, 5), 800, 1200), group("s2", slides, url(h2, 5), 80, 120)]);
+  // Wymiar obrazka dotyczy wszystkich jego adresów: `src` bez pomiaru obok `currentSrc` i adres ze `srcset`.
+  const img = (cell, measured, width, height, unmeasured) => ({
+    variants: [
+      { url: measured, width, height },
+      { url: measured, width: 0, height: 0 },
+      { url: unmeasured, width: 0, height: 0 },
+    ],
+    found: { cell, list: slides },
+  });
+  const [h4, h5] = ["7c1e93a0d5f2b864e0a9c3d1", "2d6b0f8e4a1c97d35b0e2f6a"];
+  none([img("s1", url(h1, 5), 800, 1200, url(h4, 5)), img("s2", url(h2, 5), 80, 120, url(h5, 5))]);
+  assert.equal(namesAcrossCells([img("s1", url(h1, 5), 800, 1200, url(h4, 5)), img("s2", url(h2, 5), 790, 1190, url(h5, 5))]).size, 1);
+  // Obrazek „ładowania” nie jest wymiarem zdjęcia.
+  const lazy = (cell, u) => ({
+    variants: [{ url: "https://s.test/foto/ladowanie.gif", width: 1, height: 1, placeholder: true }, { url: u, width: 0, height: 0 }],
+    found: { cell, list: slides },
+  });
+  assert.equal(namesAcrossCells([group("s1", slides, url(h1, 5), 800, 1200), lazy("s2", url(h2, 5))]).size, 1);
   none([group("s1", null, url(h1, 5)), { variants: [{ url: url(h2, 5), width: 0, height: 0 }], found: null }]);
   // Katalogi bez skrótu – tym zajmuje się sharedNames.
   none([
