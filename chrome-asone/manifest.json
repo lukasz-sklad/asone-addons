@@ -42,7 +42,7 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "otworz-w-asone@asone.lmk.one",
+      "id": "open@asone.lmk.one",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [
