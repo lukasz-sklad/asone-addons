@@ -119,8 +119,9 @@ for n in 48 128; do rsvg-convert -w $n -h $n "$SVG" -o chrome-asone/icons/icon$n
   workera). Każda przeglądarka bierze swój klucz, a drugi pomija bez ostrzeżenia. W Firefoksie
   `image_variants.js` ładuje się z `scripts`, a w Chrome przez `importScripts` – `background.js` woła je tylko
   tam, gdzie istnieje.
-- **`browser_specific_settings.gecko`:** stały identyfikator `otworz-w-asone@asone.lmk.one` (wymagany do
-  podpisu i publikacji – po publikacji nie da się go zmienić) i Firefox od 140. Chrome pomija ten klucz.
+- **`browser_specific_settings.gecko`:** stały identyfikator `open@asone.lmk.one` (wymagany do podpisu
+  i publikacji – po publikacji nie da się go zmienić; Firefox przyjmuje tylko zapis z `@` albo GUID w klamrach)
+  i Firefox od 140. Chrome pomija ten klucz.
 - **`data_collection_permissions: websiteContent`:** zdjęcia i nazwa produktu ze strony trafiają do AsOne,
   czyli do programu poza przeglądarką. Mozilla liczy jako przekazanie danych wszystko, co wychodzi poza dodatek
   i przeglądarkę, także gdy zostaje na tym samym komputerze, więc Firefox pokazuje to przy instalacji. Dodatek
