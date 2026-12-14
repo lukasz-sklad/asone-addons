@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { browserName, pairResult } = require("../chrome-asone/pairing.js");
+const { browserName, pairResult, pauseMessage, PAUSE_OVER } = require("../chrome-asone/pairing.js");
 
 const brands = (...names) => ({ userAgentData: { brands: names.map((brand) => ({ brand, version: "131" })) } });
 
@@ -26,7 +26,7 @@ test("odmowy z kodem od AsOne", () => {
   const cases = {
     rejected: [403, "odrzucone"],
     busy: [409, "inne połączenie"],
-    cooldown: [429, "pół minuty"],
+    cooldown: [429, "przed chwilą.*30 s"],
     timeout: [408, "jeszcze raz"],
     stopped: [503, "wyłączony"],
   };
@@ -36,6 +36,24 @@ test("odmowy z kodem od AsOne", () => {
     assert.equal(res.token, undefined, code);
     assert.match(res.message, new RegExp(text), code);
   }
+});
+
+test("przerwa po odmowie: sekundy od AsOne do odliczania", () => {
+  const rejected = pairResult(403, { ok: false, code: "rejected", retry_after: 30 });
+  assert.deepEqual([rejected.code, rejected.retryAfter], ["rejected", 30]);
+  assert.equal(rejected.message, "Połączenie odrzucone w oknie AsOne. Spróbuj ponownie za 30 s.");
+  const cooldown = pairResult(429, { ok: false, code: "cooldown", retry_after: 12 });
+  assert.deepEqual([cooldown.code, cooldown.retryAfter], ["cooldown", 12]);
+  assert.equal(cooldown.message, pauseMessage("cooldown", 12));
+  assert.match(pauseMessage("cooldown", 1), /przed chwilą\. Spróbuj ponownie za 1 s\.$/);
+  // AsOne bez `retry_after` albo z czymś dziwnym: cała przerwa (30 s).
+  for (const bad of [undefined, null, 0, -3, 1.5, "12", 601]) {
+    assert.equal(pairResult(429, { ok: false, code: "cooldown", retry_after: bad }).retryAfter, 30, String(bad));
+  }
+  for (const code of ["busy", "timeout", "stopped"]) {
+    assert.equal(pairResult(409, { ok: false, code, retry_after: 5 }).retryAfter, undefined, `${code}: bez przerwy`);
+  }
+  assert.match(PAUSE_OVER, /Połącz z AsOne/);
 });
 
 test("mostek albo AsOne bez parowania, brak połączenia, inne błędy", () => {
