@@ -86,7 +86,7 @@ async function pair() {
   const bridgeUrl = bridgeUrlFromInput();
   const manifest = chrome.runtime.getManifest();
   lockSettings(true);
-  setStatus("Czekam na zgodę w oknie AsOne…");
+  setStatus(AsOnePairing.waitingMessage(location.host));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PAIR_TIMEOUT_MS);
   let result;

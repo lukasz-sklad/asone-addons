@@ -37,6 +37,14 @@
     return "Chromium";
   }
 
+  // Komunikat w czasie czekania na decyzję. `id` to identyfikator z adresu Opcji (`location.host`): ten sam, który
+  // okno AsOne pokazuje przy pytaniu (Chrome: identyfikator dodatku, Firefox: UUID instalacji). Po nim widać, że
+  // pytanie w AsOne przyszło od tego dodatku, a nie od innego, który zapytał w tej samej chwili.
+  function waitingMessage(id) {
+    const start = "Czekam na zgodę w oknie AsOne…";
+    return id ? `${start} Zezwól, jeśli okno pokazuje identyfikator ${id}.` : start;
+  }
+
   // Sekundy przerwy z odpowiedzi AsOne: liczba całkowita 1–600, inaczej cała przerwa.
   function retryAfter(body) {
     const seconds = body && body.retry_after;
@@ -93,7 +101,7 @@
     return { ok: false, message: body.error || `Błąd HTTP ${status}` };
   }
 
-  const api = { browserName, pairResult, pauseMessage, PAUSE_OVER, RECEIVER_HINT };
+  const api = { browserName, pairResult, pauseMessage, waitingMessage, PAUSE_OVER, RECEIVER_HINT };
 
   root.AsOnePairing = api;
   if (typeof module !== "undefined" && module.exports) {
