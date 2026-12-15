@@ -1,4 +1,4 @@
-const DEFAULT_BRIDGE_URL = "http://127.0.0.1:47321";
+// Adres domyślny i sprawdzenie, czy wskazuje ten komputer – z bridge_client.js.
 // AsOne czeka na decyzję w oknie do 2 minut – dodatek czeka chwilę dłużej.
 const PAIR_TIMEOUT_MS = 130_000;
 
@@ -55,6 +55,19 @@ function bridgeUrlFromInput() {
   return (urlInput.value || DEFAULT_BRIDGE_URL).trim().replace(/\/+$/, "");
 }
 
+// Adres z pola (sam `http://host:port`), jeśli wskazuje ten komputer. Inny – komunikat i pole adresu do poprawy;
+// nic nie jest zapisane ani wysłane.
+function localBridgeUrlFromInput() {
+  const bridgeUrl = localBridgeUrl(bridgeUrlFromInput());
+  if (bridgeUrl) {
+    return bridgeUrl;
+  }
+  setStatus(localBridgeUrlError(bridgeUrlFromInput()), false);
+  advanced.open = true;
+  urlInput.focus();
+  return null;
+}
+
 async function load() {
   const data = await chrome.storage.local.get({
     bridgeUrl: DEFAULT_BRIDGE_URL,
@@ -62,12 +75,18 @@ async function load() {
   });
   urlInput.value = data.bridgeUrl || DEFAULT_BRIDGE_URL;
   tokenInput.value = data.token || "";
+  // Zapisany wcześniej adres spoza tego komputera – od razu komunikat i pole do poprawy (wysyłka i tak tam nie pójdzie).
+  localBridgeUrlFromInput();
 }
 
 async function save() {
-  const bridgeUrl = bridgeUrlFromInput();
+  const bridgeUrl = localBridgeUrlFromInput();
+  if (!bridgeUrl) {
+    return null;
+  }
   const token = tokenInput.value.trim();
   await chrome.storage.local.set({ bridgeUrl, token });
+  urlInput.value = bridgeUrl;
   setStatus("Zapisano ustawienia.", true);
   return { bridgeUrl, token };
 }
@@ -83,7 +102,10 @@ function lockSettings(locked) {
 // „Połącz z AsOne”: AsOne pyta w oknie, a po „Zezwól” odsyła token tylko dla tego dodatku. Zapytanie idzie
 // ze strony Opcji, nie z okienka dodatku – okienko zamyka się, gdy AsOne wysuwa się na wierzch.
 async function pair() {
-  const bridgeUrl = bridgeUrlFromInput();
+  const bridgeUrl = localBridgeUrlFromInput();
+  if (!bridgeUrl) {
+    return;
+  }
   const manifest = chrome.runtime.getManifest();
   lockSettings(true);
   setStatus(AsOnePairing.waitingMessage(location.host));
@@ -99,6 +121,8 @@ async function pair() {
         addon: manifest.name,
         version: manifest.version,
       }),
+      // Jak w `callBridge`: AsOne nie przekierowuje, a token z odpowiedzi ma przyjść z tego komputera.
+      redirect: "error",
       signal: controller.signal,
     });
     let data = {};
@@ -118,6 +142,7 @@ async function pair() {
   try {
     if (result.token) {
       await chrome.storage.local.set({ bridgeUrl, token: result.token });
+      urlInput.value = bridgeUrl;
       tokenInput.value = result.token;
     }
   } finally {
@@ -145,9 +170,13 @@ saveBtn.addEventListener("click", () => {
 
 async function testConnection() {
   // Otwarta część „Zaawansowane” – test z wpisanym adresem i tokenem (zapisanymi przed testem).
-  const { bridgeUrl, token } = advanced.open
+  const settings = advanced.open
     ? await save()
     : await chrome.storage.local.get({ bridgeUrl: DEFAULT_BRIDGE_URL, token: "" });
+  if (!settings) {
+    return;
+  }
+  const { bridgeUrl, token } = settings;
   setStatus("Sprawdzam połączenie…");
   const res = await chrome.runtime.sendMessage({
     type: "testBridge",

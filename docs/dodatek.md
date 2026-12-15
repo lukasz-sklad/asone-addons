@@ -81,7 +81,7 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
   (odpowiedź podaje `failedCount` i `failedUrls`; okienko odznacza zdjęcia z tej wysyłki, które doszły, żeby
   ponowienie nie wysłało ich drugi raz); gdy nie uda się żadne – błąd. Potem `POST /open` do mostka.
 - **`testBridge`:** `GET /health` z ustawień (przycisk „Testuj połączenie”).
-- Ustawienia i samo wywołanie AsOne (`getSettings`, `callBridge`) są w `bridge_client.js`, wspólnym z dodatkiem do
+- Ustawienia, sprawdzenie adresu i samo wywołanie AsOne (`getSettings`, `isLocalBridgeUrl`, `callBridge`) są w `bridge_client.js`, wspólnym z dodatkiem do
   Thunderbirda ([thunderbird.md](thunderbird.md)). `callBridge` czeka na AsOne najwyżej 120 s, łącznie z odczytem
   odpowiedzi – zawieszone połączenie kończy się błędem zamiast wysyłki bez końca (`tests/test_bridge_client.js`). Wspólne są też `pairing.js`, Opcje i ikony – zmiany robi się
   w `chrome-asone/`, a `tools/wspolne.sh --kopiuj` przenosi je do `thunderbird-asone/`.
@@ -102,6 +102,12 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
   „Odrzuć”. Opcje odliczają je w komunikacie i do zera blokują „Połącz z AsOne”. AsOne bez tego pola: 30 s. Mostek i AsOne 0.1.37 nie znają `/pair` (403 albo 404 bez `code`) – wtedy Opcje same
   otwierają część „Zaawansowane” i podpowiadają, skąd wziąć token.
 - **Zaawansowane:** adres (domyślnie `http://127.0.0.1:47321`) i token wpisywane ręcznie – dla mostka i AsOne 0.1.37.
+  Adres tylko na tym komputerze: `http://127.0.0.1:<port>` albo `http://localhost:<port>` (`localBridgeUrl`
+  w `bridge_client.js`). AsOne nasłuchuje tylko na 127.0.0.1 i przyjmuje tylko te dwie nazwy, mostek też nasłuchuje
+  tylko na 127.0.0.1 – pod inny adres token, zdjęcia i nazwy szłyby przez sieć bez szyfrowania. Opcje nie zapisują
+  takiego adresu i nie łączą się pod niego, a zapisany wcześniej pokazują od razu z błędem; `callBridge` też tam nie
+  wysyła. Zapytania i zapis używają samego `http://host:port` (`localBridgeUrl`), a zapytania z tokenem nie idą za
+  przekierowaniem (`redirect: "error"`) – AsOne i mostek nie przekierowują.
 - **„Testuj połączenie”:** `GET /health`; AsOne odpowiada `receiver: "asone"` i swoją wersją.
 - Token, który przestał działać (403, np. dodatek usunięty z listy w AsOne), otwiera Opcje, żeby połączyć
   dodatek ponownie.

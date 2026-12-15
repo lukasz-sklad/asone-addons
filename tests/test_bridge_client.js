@@ -1,7 +1,7 @@
 "use strict";
 
-// Wspólne wywołanie AsOne (chrome-asone/bridge_client.js, kopia w thunderbird-asone/): limit czasu na całe
-// wywołanie, także na odczyt odpowiedzi, i jednolita odpowiedź przy błędach.
+// Wspólne wywołanie AsOne (chrome-asone/bridge_client.js, kopia w thunderbird-asone/): adres tylko na tym
+// komputerze, limit czasu na całe wywołanie, także na odczyt odpowiedzi, i jednolita odpowiedź przy błędach.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -21,6 +21,7 @@ function load(fetchImpl) {
   const context = vm.createContext({
     AbortController,
     DOMException,
+    URL,
     clearTimeout,
     // Limit wywołania (120 s) mija w teście po 20 ms.
     setTimeout: (fn, ms) => setTimeout(fn, ms === 120000 ? 20 : ms),
@@ -29,7 +30,11 @@ function load(fetchImpl) {
   });
   vm.runInContext(SOURCE, context);
   // Obiekty z kontekstu `vm` mają inne prototypy – do porównań jako zwykłe obiekty.
-  return { callBridge: async (...args) => JSON.parse(JSON.stringify(await context.callBridge(...args))) };
+  return {
+    callBridge: async (...args) => JSON.parse(JSON.stringify(await context.callBridge(...args))),
+    isLocalBridgeUrl: context.isLocalBridgeUrl,
+    localBridgeUrl: context.localBridgeUrl,
+  };
 }
 
 const json = (status, body) => ({ ok: status < 400, status, json: async () => body });
@@ -52,11 +57,12 @@ test("zawieszony odczyt odpowiedzi kończy się błędem po limicie", async () =
 test("odpowiedź przed limitem i błędy bez limitu", async () => {
   let calls = [];
   const { callBridge } = load(async (url, options) => {
-    calls.push([url, options.method, options.headers["X-AsOne-Token"]]);
+    calls.push([url, options.method, options.headers["X-AsOne-Token"], options.redirect]);
     return json(200, { ok: true, count: 1 });
   });
   assert.deepEqual(await callBridge("/open", "POST", { images: [] }), { ok: true, count: 1 });
-  assert.deepEqual(calls, [["http://127.0.0.1:47321/open", "POST", "t"]]);
+  // Bez przekierowań – zabrałyby token pod inny adres.
+  assert.deepEqual(calls, [["http://127.0.0.1:47321/open", "POST", "t", "error"]]);
 
   const refused = load(async () => {
     throw new TypeError("NetworkError");
@@ -80,4 +86,63 @@ test("odpowiedź przed limitem i błędy bez limitu", async () => {
     missingToken: true,
     error: "Błąd HTTP 403",
   });
+});
+
+test("adres AsOne tylko na tym komputerze", () => {
+  const { isLocalBridgeUrl } = load(async () => json(200, { ok: true }));
+  for (const url of ["http://127.0.0.1:47321", "http://localhost:8765", "http://LOCALHOST:47321/", "http://127.0.0.1"]) {
+    assert.equal(isLocalBridgeUrl(url), true, url);
+  }
+  for (const url of [
+    "http://192.168.1.20:47321",
+    "http://10.0.0.5:47321",
+    "https://127.0.0.1:47321",
+    "http://example.test:47321",
+    "http://localhost.example.test:47321",
+    "http://127.0.0.1.example.test",
+    "http://[::1]:47321",
+    "http://user:haslo@127.0.0.1:47321",
+    "http://127.0.0.1:47321/inna-sciezka",
+    "http://127.0.0.1:47321?a=1",
+    "ftp://127.0.0.1:47321",
+    "127.0.0.1:47321",
+    "",
+    "nie adres",
+  ]) {
+    assert.equal(isLocalBridgeUrl(url), false, url);
+  }
+});
+
+test("adres AsOne jako sam host i port", async () => {
+  const { localBridgeUrl } = load(async () => json(200, { ok: true }));
+  assert.equal(localBridgeUrl("http://127.0.0.1:47321"), "http://127.0.0.1:47321");
+  assert.equal(localBridgeUrl(" http://LOCALHOST:8765/ "), "http://localhost:8765");
+  // Pusty `?` albo `#` na końcu – zapytania i tak idą pod /open, /pair, /health.
+  assert.equal(localBridgeUrl("http://127.0.0.1:47321?"), "http://127.0.0.1:47321");
+  assert.equal(localBridgeUrl("http://127.0.0.1:47321#"), "http://127.0.0.1:47321");
+  assert.equal(localBridgeUrl("http://192.168.1.20:47321"), null);
+  const urls = [];
+  const client = load(async (url) => {
+    urls.push(url);
+    return json(200, { ok: true });
+  });
+  await client.callBridge("/open", "POST", {}, { bridgeUrl: "http://127.0.0.1:47321#" });
+  await client.callBridge("/health", "GET", null, { bridgeUrl: "http://localhost:8765?" });
+  assert.deepEqual(urls, ["http://127.0.0.1:47321/open", "http://localhost:8765/health"]);
+});
+
+test("adres spoza tego komputera: bez wysyłki, z komunikatem", async () => {
+  const calls = [];
+  const { callBridge } = load(async (url) => {
+    calls.push(url);
+    return json(200, { ok: true });
+  });
+  const res = await callBridge("/open", "POST", { images: [] }, { bridgeUrl: "http://192.168.1.20:47321/" });
+  assert.equal(res.ok, false);
+  assert.equal(
+    res.error,
+    "Adres AsOne musi wskazywać ten komputer: http://127.0.0.1:<port> albo http://localhost:<port> " +
+      "(jest: http://192.168.1.20:47321). Popraw go w Opcjach, w części „Zaawansowane”."
+  );
+  assert.deepEqual(calls, []);
 });
