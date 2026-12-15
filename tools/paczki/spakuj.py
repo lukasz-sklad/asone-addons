@@ -198,13 +198,41 @@ def validate_out_dir(repo: pathlib.Path, out_dir: pathlib.Path) -> None:
             raise ValueError(f"Katalog wyjściowy nie może leżeć wewnątrz źródeł dodatku: {out_dir}")
 
 
+SHARED_FILES = (
+    "bridge_client.js",
+    "pairing.js",
+    "options.html",
+    "options.js",
+    "icons/icon16.png",
+    "icons/icon32.png",
+    "icons/icon48.png",
+    "icons/icon128.png",
+)
+
+
+def validate_shared_files(repo: pathlib.Path) -> None:
+    browser_dir = repo / "chrome-asone"
+    tb_dir = repo / "thunderbird-asone"
+    if not browser_dir.is_dir() or not tb_dir.is_dir():
+        return
+    for rel in SHARED_FILES:
+        src = browser_dir / rel
+        dst = tb_dir / rel
+        if not src.is_file() or not dst.is_file():
+            raise ValueError(f"Brak pliku wspólnego obu dodatków: {rel}")
+        if src.read_bytes() != dst.read_bytes():
+            raise ValueError(f"Różni się wspólny plik dodatków: thunderbird-asone/{rel}")
+
+
 def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: bool = False) -> list[pathlib.Path]:
     validate_out_dir(repo, out_dir)
+    validate_shared_files(repo)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     staged: list[tuple[pathlib.Path, pathlib.Path]] = []
     backups: list[tuple[pathlib.Path, pathlib.Path]] = []
     placed_new: list[pathlib.Path] = []
+    published = False
     try:
         if not only_thunderbird:
             browser_src = repo / "chrome-asone"
@@ -244,8 +272,7 @@ def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: boo
                 os.replace(tmp_path, final_path)
                 placed_new.append(final_path)
 
-        for _, bak_path in backups:
-            bak_path.unlink(missing_ok=True)
+        published = True
         return [final_path for _, final_path in staged]
     except Exception:
         for tmp_path, _ in staged:
@@ -256,6 +283,14 @@ def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: boo
             if os.path.lexists(bak_path):
                 os.replace(bak_path, orig_path)
         raise
+    finally:
+        # Sprzątanie kopii zapasowych po zakończeniu transakcji — błąd unlink nie cofa opublikowanego zestawu.
+        if published:
+            for _, bak_path in backups:
+                try:
+                    bak_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
 
 def main(argv: list[str] | None = None) -> int:

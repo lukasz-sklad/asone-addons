@@ -2,8 +2,8 @@
 """Samodzielny odbiornik testowy dla recenzentów sklepów (bez instalacji AsOne).
 
 Obsługuje `POST /pair`, `GET /health` oraz `POST /open` na adresie `127.0.0.1`
-(domyślnie port 47321), nie zapisuje plików na dysku i wypisuje odebrane
-informacje w konsoli.
+(domyślnie losowy wolny port różny od produkcyjnego 47321), nie zapisuje plików
+na dysku i wypisuje odebrane informacje w konsoli.
 """
 
 from __future__ import annotations
@@ -15,6 +15,10 @@ import secrets
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+
+ASONE_DEFAULT_PORT = 47321
+MAX_PAIR_BYTES = 4 * 1024
+MAX_OPEN_BYTES = 128 * 1024 * 1024
 
 
 def is_extension_origin(origin: str | None) -> bool:
@@ -96,7 +100,31 @@ class MockReceiverHandler(BaseHTTPRequestHandler):
             self._send_json(403, {"ok": False, "error": "Niedozwolony Origin"})
             return
 
-        length = int(self.headers.get("Content-Length") or 0)
+        if self.path not in ("/pair", "/open"):
+            self._send_json(404, {"ok": False, "error": "Nieznany endpoint"}, origin)
+            return
+
+        # Dla /open najpierw weryfikujemy token — dopiero potem czytamy ciało żądania.
+        if self.path != "/pair" and not self._check_token(origin):
+            return
+
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None:
+            self._send_json(411, {"ok": False, "error": "Wymagany nagłówek Content-Length"}, origin)
+            return
+        try:
+            length = int(raw_len)
+        except ValueError:
+            self._send_json(400, {"ok": False, "error": "Nieprawidłowy Content-Length"}, origin)
+            return
+        if length < 0:
+            self._send_json(400, {"ok": False, "error": "Nieprawidłowy Content-Length"}, origin)
+            return
+        max_len = MAX_PAIR_BYTES if self.path == "/pair" else MAX_OPEN_BYTES
+        if length > max_len:
+            self._send_json(413, {"ok": False, "error": "Przekroczony limit rozmiaru żądania"}, origin)
+            return
+
         raw = self.rfile.read(length) if length > 0 else b"{}"
         try:
             body = json.loads(raw.decode("utf-8"))
@@ -120,39 +148,64 @@ class MockReceiverHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if not self._check_token(origin):
-            return
-
-        if self.path == "/open":
-            images = body.get("images") if isinstance(body.get("images"), list) else []
-            name = body.get("name")
-            if not self.server.quiet:
-                print(
-                    f"[OPEN] name={name!r} images={len(images)} origin={origin}",
-                    file=sys.stderr,
-                )
-            self._send_json(
-                200,
-                {
-                    "ok": True,
-                    "name": name,
-                    "saved": [f"test-{i + 1}" for i in range(len(images))],
-                    "count": len(images),
-                    "duplicates": 0,
-                },
-                origin,
+        images = body.get("images") if isinstance(body.get("images"), list) else []
+        name = body.get("name")
+        if not self.server.quiet:
+            print(
+                f"[OPEN] name={name!r} images={len(images)} origin={origin}",
+                file=sys.stderr,
             )
-            return
+        self._send_json(
+            200,
+            {
+                "ok": True,
+                "name": name,
+                "saved": [f"test-{i + 1}" for i in range(len(images))],
+                "count": len(images),
+                "duplicates": 0,
+            },
+            origin,
+        )
 
-        self._send_json(404, {"ok": False, "error": "Nieznany endpoint"}, origin)
+
+def bind_non_default_server(port: int, *, allow_default_port: bool = False, quiet: bool = False) -> MockReceiverServer:
+    if port == ASONE_DEFAULT_PORT and not allow_default_port:
+        raise ValueError(
+            f"Port {ASONE_DEFAULT_PORT} jest zarezerwowany dla prawdziwego AsOne. "
+            "Użyj domyślnego wolnego portu (--port 0) albo --allow-default-port."
+        )
+    if port != 0:
+        return MockReceiverServer(("127.0.0.1", port), quiet=quiet)
+    for _ in range(20):
+        srv = MockReceiverServer(("127.0.0.1", 0), quiet=quiet)
+        if srv.server_address[1] != ASONE_DEFAULT_PORT:
+            return srv
+        srv.server_close()
+    raise RuntimeError("Nie udało się przydzielić wolnego portu różnego od 47321")
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Odbiornik testowy AsOne (127.0.0.1)")
-    parser.add_argument("--port", type=int, default=47321, help="Port nasłuchu (domyślnie 47321)")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=0,
+        help="Port nasłuchu (domyślnie 0 = losowy wolny port różny od 47321)",
+    )
+    parser.add_argument(
+        "--allow-default-port",
+        action="store_true",
+        help="Zezwól jawnie na domyślny port 47321 (tylko gdy prawdziwe AsOne jest zatrzymane)",
+    )
     args = parser.parse_args(argv)
-    server = MockReceiverServer(("127.0.0.1", args.port))
-    print(f"Odbiornik testowy AsOne działa na http://127.0.0.1:{args.port} (Ctrl+C, aby zatrzymać)")
+    try:
+        server = bind_non_default_server(args.port, allow_default_port=args.allow_default_port)
+    except ValueError as exc:
+        print(f"Błąd: {exc}", file=sys.stderr)
+        return 2
+    actual_port = server.server_address[1]
+    print(f"Odbiornik testowy AsOne działa na http://127.0.0.1:{actual_port} (Ctrl+C, aby zatrzymać)")
+    print(f"W Opcjach dodatku rozwiń „Zaawansowane” i wpisz Adres AsOne: http://127.0.0.1:{actual_port}")
     print(
         "UWAGA: to tylko atrapa testowa (nie zapisuje plików na dysku). Używaj w profilu testowym — "
         "w zwykłym profilu ponowne użycie z prawdziwym AsOne wymaga ponownego parowania i odświeżenia karty."
