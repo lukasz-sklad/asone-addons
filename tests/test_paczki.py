@@ -15,6 +15,7 @@ import unittest
 import urllib.error
 import urllib.request
 import zipfile
+from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "tools" / "paczki" / "spakuj.py"
@@ -216,6 +217,49 @@ class PackageTests(unittest.TestCase):
             self.assertTrue(ff_dir.is_dir())
             self.assertEqual(sorted(p.name for p in out.iterdir()), sorted([cr.name, ff_dir.name, tb.name]))
 
+    def test_rejects_differing_shared_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            repo = root / "repo"
+            shutil.copytree(REPO / "chrome-asone", repo / "chrome-asone")
+            shutil.copytree(REPO / "thunderbird-asone", repo / "thunderbird-asone")
+            (repo / "thunderbird-asone" / "pairing.js").write_text("// zmiana\n", encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                spakuj.package_all(repo, root / "out")
+
+    def test_backup_unlink_oserror_keeps_published_packages(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp)
+            cr = out / "asone-chromium-0.1.0.zip"
+            ff = out / "asone-firefox-0.1.0.xpi"
+            tb = out / "asone-thunderbird-0.1.0.xpi"
+            cr.write_bytes(b"stare-chromium")
+            ff.write_bytes(b"stary-firefox")
+            tb.write_bytes(b"stary-thunderbird")
+
+            orig_unlink = pathlib.Path.unlink
+            bak_calls = 0
+
+            def flaky_unlink(path_self: pathlib.Path, missing_ok: bool = False) -> None:
+                nonlocal bak_calls
+                if path_self.name.startswith(".asone-bak-"):
+                    bak_calls += 1
+                    if bak_calls == 2:
+                        raise OSError("blokada usuwania kopii")
+                orig_unlink(path_self, missing_ok=missing_ok)
+
+            with mock.patch.object(pathlib.Path, "unlink", autospec=True, side_effect=flaky_unlink):
+                built = spakuj.package_all(REPO, out)
+
+            self.assertEqual([p.name for p in built], [cr.name, ff.name, tb.name])
+            self.assertNotEqual(cr.read_bytes(), b"stare-chromium")
+            self.assertNotEqual(ff.read_bytes(), b"stary-firefox")
+            self.assertNotEqual(tb.read_bytes(), b"stary-thunderbird")
+            for p in built:
+                with zipfile.ZipFile(p) as zf:
+                    self.assertIn("manifest.json", zf.namelist())
+
 
 class MockReceiverTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -292,6 +336,34 @@ class MockReceiverTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(opened["count"], 1)
         self.assertEqual(opened["name"], "Kubek ASONE")
+
+    def test_open_checks_token_before_body_and_blocks_default_port(self) -> None:
+        status_no_len, _ = self._req("POST", "/open", body=None, token=None)
+        self.assertEqual(status_no_len, 403)
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/open",
+            data=b"not-json-at-all",
+            headers={
+                "Origin": "chrome-extension://abcdefghijklmnop",
+                "Content-Type": "application/json",
+                "Content-Length": "14",
+            },
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(req, timeout=3)
+        self.assertEqual(ctx.exception.code, 403)
+        ctx.exception.close()
+
+        with self.assertRaises(ValueError):
+            odbiornik_testowy.bind_non_default_server(odbiornik_testowy.ASONE_DEFAULT_PORT)
+
+        srv = odbiornik_testowy.bind_non_default_server(0, quiet=True)
+        try:
+            self.assertNotEqual(srv.server_address[1], odbiornik_testowy.ASONE_DEFAULT_PORT)
+        finally:
+            srv.server_close()
 
 
 if __name__ == "__main__":
