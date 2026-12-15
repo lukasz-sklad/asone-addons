@@ -15,13 +15,17 @@ Dotyczy obu dodatków z tego repozytorium:
   komputerze (`http://127.0.0.1:<port>` albo `http://localhost:<port>`). Inne adresy (w tym domeny
   zewnętrzne i inne adresy IP) są odrzucane przed zapisem i przed wysłaniem, a żądania z tokenem
   blokują przekierowania (`redirect: "error"`).
-- **Pobieranie obrazów ze stron i serwerów CDN (tylko dodatek przeglądarkowy):** po kliknięciu
-  wysyłki przez użytkownika dodatek *AsOne — Otwórz w AsOne* pobiera wybrane obrazy bezpośrednio
-  z serwera przeglądanej strony lub powiązanego serwera CDN (zgodnie z regułami przeglądarki,
-  sesją karty oraz uprawnieniami `optional_host_permissions` zatwierdzonymi przez użytkownika),
-  wyłącznie po to, aby sprawdzić wymiary wariantów i przekazać najlepszy obraz lokalnie do AsOne.
-  Dodatek *AsOne — Zdjęcia z poczty* (Thunderbird) odczytuje wyłącznie załączniki z otwartej
-  wiadomości i nie wysyła żadnych zewnętrznych żądań sieciowych.
+- **Wyświetlanie miniatur i pobieranie obrazów ze stron/CDN (tylko dodatek przeglądarkowy):**
+  - Samo otwarcie okienka dodatku *AsOne — Otwórz w AsOne* renderuje podgląd miniatur zdjęć ze
+    strony pod ich zdalnymi adresami URL, więc przeglądarka może pobrać te miniatury w celu
+    wyświetlenia galerii jeszcze przed kliknięciem wysyłki.
+  - Po kliknięciu wysyłki (albo **Otwórz obraz w AsOne** z menu kontekstowego) dodatek pobiera
+    wybrane obrazy bezpośrednio z serwera przeglądanej strony lub powiązanego serwera CDN (zgodnie
+    z regułami przeglądarki, sesją karty oraz uprawnieniami `optional_host_permissions`
+    zatwierdzonymi przez użytkownika) wyłącznie po to, aby sprawdzić wymiary wariantów i przekazać
+    najlepszy obraz lokalnie do AsOne.
+  - Dodatek *AsOne — Zdjęcia z poczty* (Thunderbird) odczytuje wyłącznie załączniki z otwartej
+    wiadomości i nie wysyła żadnych zewnętrznych żądań sieciowych.
 - **Działanie wyłącznie na wyraźne polecenie użytkownika:**
   - *AsOne — Otwórz w AsOne*: po kliknięciu ikony dodatku albo pozycji menu kontekstowego skrypt
     odczytuje w aktywnej karcie adresy obrazów i proponowaną nazwę produktu, a wybrane obrazy i nazwę
@@ -29,17 +33,28 @@ Dotyczy obu dodatków z tego repozytorium:
   - *AsOne — Zdjęcia z poczty*: po kliknięciu przycisku przy wiadomości albo menu na załączniku
     odczytuje wyłącznie załączniki graficzne oraz temat otwartej wiadomości i przekazuje je do
     lokalnego programu AsOne.
-- **Zgoda i token parowania:** przed pierwszym przesłaniem użytkownik klika **Połącz z AsOne**
-  w Opcjach dodatku i zatwierdza połączenie przyciskiem **Zezwól** w oknie programu AsOne. Token
-  ważny jest wyłącznie dla tego jednego dodatku i można go w każdej chwili cofnąć w *Preferencje ›
-  Dodatki przeglądarki › Usuń*.
-- **Dane przechowywane w przeglądarce / Thunderbirdzie:**
-  - `storage.local`: lokalny adres odbiornika/mostka (`127.0.0.1` / `localhost`), token parowania
-    oraz ostatnio użyty rozmiar okienka dodatku (`popupSize`).
-  - `storage.session` (czyszczone automatycznie po zamknięciu karty lub programu): ostatnio
-    zapamiętana nazwa produktu (`tabName`), powiązane z nią oraz z historią wysłanych zdjęć
-    (`✓`) **adresy URL stron źródłowych** (znormalizowane bez fragmentu `#`, mogą więc zawierać
-    parametry zapytania URL), a także adresy/identyfikatory załączników wysłanych w bieżącej sesji.
+- **Uwierzytelnianie i cofanie dostępu:**
+  - **Parowanie z AsOne (0.1.38 i nowszy):** przed pierwszym przesłaniem użytkownik klika **Połącz
+    z AsOne** w Opcjach dodatku i zatwierdza połączenie przyciskiem **Zezwól** w oknie programu
+    AsOne. Wydany token dotyczy wyłącznie tego jednego dodatku i można go w każdej chwili cofnąć
+    w *Preferencje › Dodatki przeglądarki › Usuń* (albo wyczyścić/ponownie sparować w Opcjach).
+  - **Konfiguracja ręczna w Opcjach › Zaawansowane (AsOne 0.1.37 lub mostek `asone-bridge`):**
+    zamiast parowania z przyciskiem *Zezwól* dodatek może korzystać ze wspólnego tokenu skopiowanego
+    ręcznie z ustawień AsOne 0.1.37 albo z pliku konfiguracji mostka `~/.config/asone-bridge/config.json`
+    (bez osobnego tokenu dla każdego dodatku). Dostęp cofa się przez usunięcie wpisu *Token wklejony
+    ręcznie* w AsOne (lub zmianę tokenu / zatrzymanie mostka `asone-bridge`) oraz wyczyszczenie
+    tokenu w Opcjach dodatku.
+- **Dane przechowywane lokalnie w przeglądarce / Thunderbirdzie:**
+  - `storage.local`: lokalny adres odbiornika/mostka (`127.0.0.1` / `localhost`), token oraz
+    ostatnio użyty rozmiar okienka dodatku (`popupSize`).
+  - `storage.session` w dodatku przeglądarkowym (**usuwane automatycznie po zamknięciu karty** lub
+    zakończeniu sesji przeglądarki): zapamiętana nazwa produktu (`tabName`), powiązane **adresy URL
+    stron źródłowych** (bez fragmentu `#`, mogą więc zawierać parametry zapytania) oraz **pełne
+    adresy URL wysłanych obrazów wraz z parametrami zapytania** używane do oznaczania ptaszkiem `✓`.
+  - `storage.session` w dodatku Thunderbirda (**przechowywane w pamięci przez czas trwania sesji
+    programu Thunderbird** — nie są usuwane po zamknięciu karty wiadomości, lecz automatycznie po
+    zamknięciu Thunderbirda): identyfikatory wysłanych załączników zapisane pod identyfikatorem
+    wiadomości (`sentParts:<id wiadomości>`) na potrzeby znaczników `✓`.
 
 ---
 
@@ -56,18 +71,34 @@ Applies to both add-ons in this repository:
   are hardcoded-restricted in code to `http://127.0.0.1:<port>` or `http://localhost:<port>` on the
   user's own computer. Any non-loopback host is rejected before saving or sending, and token-bearing
   requests disallow HTTP redirects (`redirect: "error"`).
-- **Fetching selected images from pages and CDNs (browser add-on only):** upon explicit user action,
-  *AsOne — Otwórz w AsOne* fetches selected images directly from the active website or its CDN (per
-  browser session rules and user-approved `optional_host_permissions`) solely to inspect candidate
-  dimensions and forward the highest-resolution image locally to AsOne. *AsOne — Zdjęcia z poczty*
-  (Thunderbird) reads only attachments of the currently open message and makes no outbound internet
-  requests.
-- **Strictly user-initiated & explicit pairing consent:** scripts run only when the user opens the
-  popup or invokes a context menu item; connecting requires clicking **Połącz z AsOne** and
-  confirming **Zezwól** inside the local AsOne window, issuing a revocable per-extension token.
+- **Thumbnail previews & fetching selected images from pages/CDNs (browser add-on only):**
+  - Opening the *AsOne — Otwórz w AsOne* popup renders gallery thumbnails using the image URLs found
+    on the active page, so the browser may fetch those thumbnail images even before clicking send.
+  - Upon clicking send (or *Otwórz obraz w AsOne* in the context menu), the add-on fetches selected
+    images directly from the website or its CDN (per browser session rules and user-approved
+    `optional_host_permissions`) solely to compare variant dimensions and forward the best image
+    locally to AsOne.
+  - *AsOne — Zdjęcia z poczty* (Thunderbird) reads only attachments of the currently open message
+    and makes zero outbound internet requests.
+- **Strictly user-initiated:** scripts run only when the user opens the popup or invokes a context
+  menu item.
+- **Authentication & revocation:**
+  - **Pairing with AsOne (0.1.38+):** clicking **Połącz z AsOne** and confirming **Zezwól** inside
+    the local AsOne window issues a per-extension token, revocable at any time under *Preferencje ›
+    Dodatki przeglądarki › Usuń* (or by clearing/re-pairing in extension Options).
+  - **Manual token in Options › Zaawansowane (AsOne 0.1.37 or `asone-bridge`):** instead of the
+    interactive *Zezwól* prompt, users may manually paste the shared token from AsOne 0.1.37 or
+    `~/.config/asone-bridge/config.json` (no per-extension token is issued). Revoke access by
+    removing the manual token entry in AsOne (or rotating the token / stopping `asone-bridge`) and
+    clearing the saved token in extension Options.
 - **Local extension storage only:**
-  - `storage.local`: local loopback URL (`127.0.0.1` / `localhost`), pairing token, and popup
-    window size (`popupSize`).
-  - `storage.session` (automatically cleared when the tab or application closes): remembered product
-    names (`tabName`), sent image markers (`✓`) / attachment IDs, and the associated **source page
-    URLs** (normalized without the `#` fragment, which may still include URL query parameters).
+  - `storage.local`: local loopback URL (`127.0.0.1` / `localhost`), token, and popup window size
+    (`popupSize`).
+  - `storage.session` in the browser add-on (**cleared automatically when the tab closes** or the
+    browser session ends): remembered product names (`tabName`), associated **source page URLs**
+    (normalized without `#`, so they may contain query parameters), and **full URLs of sent images
+    (including query parameters)** for `✓` sent markers.
+  - `storage.session` in the Thunderbird add-on (**retained for the duration of the Thunderbird
+    application session**, not cleared on closing a message tab, cleared automatically when
+    Thunderbird closes): sent attachment part identifiers keyed by message ID (`sentParts:<messageId>`)
+    for `✓` markers.

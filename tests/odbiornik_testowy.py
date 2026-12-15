@@ -153,6 +153,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     server = MockReceiverServer(("127.0.0.1", args.port))
     print(f"Odbiornik testowy AsOne działa na http://127.0.0.1:{args.port} (Ctrl+C, aby zatrzymać)")
+    print(
+        "UWAGA: to tylko atrapa testowa (nie zapisuje plików na dysku). Używaj w profilu testowym — "
+        "w zwykłym profilu ponowne użycie z prawdziwym AsOne wymaga ponownego parowania i odświeżenia karty."
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
