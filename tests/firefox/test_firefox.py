@@ -411,13 +411,33 @@ return [document.body.style.maxHeight, document.body.getBoundingClientRect().hei
         self.ext("await chrome.storage.local.set({ token: args[0] });", TOKEN)
         result = self.gallery(PAGES[0])
         items = [{"url": item["url"], "variants": item.get("variants", [])} for item in result["gallery"]]
+        page_url = f"{self.shop}/{PAGES[0].name}"
         response = self.ext(
-            "return chrome.runtime.sendMessage({ type: 'sendToAsOne', tabId: args[0], tabUrl: '', name: args[1], items: args[2] });",
+            "return chrome.runtime.sendMessage({ type: 'sendToAsOne', tabId: args[0], tabUrl: args[3], name: args[1], items: args[2] });",
             result["tabId"],
             result["suggestedName"],
             items,
+            f"{page_url}#zdjecie-2",
         )
         self.assertTrue(response.get("ok"), response)
+        # Wysłane zdjęcia zapamiętane dla tej strony karty (bez kotwicy) – okienko pokaże przy nich ptaszek.
+        sent_urls = "return (await chrome.runtime.sendMessage({ type: 'getSentUrls', tabId: args[0], tabUrl: args[1] })).urls;"
+        self.assertEqual(self.ext(sent_urls, result["tabId"], page_url), [item["url"] for item in items])
+        self.assertEqual(self.ext(sent_urls, result["tabId"], f"{self.shop}/inny-produkt"), [])
+        # Skrypt w stronie (nie strona dodatku) listy nie dostaje.
+        from_page = self.ext(
+            """
+const [injection] = await chrome.scripting.executeScript({
+  target: { tabId: args[0] },
+  func: (tabId, tabUrl) => chrome.runtime.sendMessage({ type: "getSentUrls", tabId, tabUrl }),
+  args: [args[0], args[1]],
+});
+return injection.result;
+""",
+            result["tabId"],
+            page_url,
+        )
+        self.assertEqual(from_page, {"urls": []})
         sent = next(e for e in Receiver.log if e["method"] == "POST" and e["path"] == "/open")
         self.assertEqual((sent["origin"], sent["token"]), (EXT_ORIGIN, TOKEN))
         self.assertEqual(sent["body"].get("name"), result["suggestedName"])

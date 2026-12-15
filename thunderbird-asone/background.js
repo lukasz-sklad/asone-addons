@@ -93,6 +93,8 @@ async function sendImages(messageId, partNames, name) {
   let skipped = 0;
   let accepted = 0;
   let sent = 0;
+  // Ile zdjęć AsOne już miał w folderze produktu (nie zapisał ich drugi raz).
+  let duplicates = 0;
   const sentParts = [];
   let batch = { images: [], parts: [], bytes: 0 };
 
@@ -106,6 +108,7 @@ async function sendImages(messageId, partNames, name) {
     const res = await callBridge("/open", "POST", payload);
     if (res.ok) {
       sent += parts.length;
+      duplicates += Math.max(0, Number(res.duplicates) || 0);
       sentParts.push(...parts);
       await rememberSentParts(messageId, parts);
     }
@@ -131,7 +134,7 @@ async function sendImages(messageId, partNames, name) {
       if (AsOneAttachments.startsNewBatch(batch.parts.length, batch.bytes, file.size)) {
         const res = await sendBatch();
         if (!res.ok) {
-          return { ...res, sent, skipped, sentParts };
+          return { ...res, sent, duplicates, skipped, sentParts };
         }
       }
       accepted += 1;
@@ -145,12 +148,12 @@ async function sendImages(messageId, partNames, name) {
     }
     const res = await sendBatch();
     if (!res.ok) {
-      return { ...res, sent, skipped, sentParts };
+      return { ...res, sent, duplicates, skipped, sentParts };
     }
   } catch (err) {
-    return { ok: false, error: err.message, sent, skipped, sentParts };
+    return { ok: false, error: err.message, sent, duplicates, skipped, sentParts };
   }
-  return { ok: true, sent, skipped, sentParts, name: cleanName };
+  return { ok: true, sent, duplicates, skipped, sentParts, name: cleanName };
 }
 
 function report(res) {

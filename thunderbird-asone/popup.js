@@ -66,7 +66,21 @@ function addTile(attachment, file, format) {
   tile.title = name;
   tile.append(checkbox, thumb, caption, size);
   imagesEl.append(tile);
-  items.push({ partName: attachment.partName, checkbox, url });
+  items.push({ partName: attachment.partName, checkbox, url, tile });
+}
+
+// Ptaszek na kafelku: zdjęcie z tej wiadomości już doszło do AsOne.
+function markSent(item) {
+  if (item.tile.classList.contains("sent")) {
+    return;
+  }
+  item.tile.classList.add("sent");
+  const mark = document.createElement("span");
+  mark.className = "sent-mark";
+  mark.textContent = "✓";
+  mark.title = "Już wysłane do AsOne";
+  mark.setAttribute("aria-label", "Już wysłane do AsOne");
+  item.tile.append(mark);
 }
 
 async function load() {
@@ -135,7 +149,7 @@ async function waitForBackgroundSend() {
 }
 
 // Zdjęcia, które już doszły do AsOne z tej wiadomości (zapamiętane przez tło do zamknięcia Thunderbirda – okienko
-// mogło się zamknąć w trakcie wysyłki), są odznaczone. „Wszystkie” pozwala wysłać je jeszcze raz.
+// mogło się zamknąć w trakcie wysyłki), są odznaczone i mają ptaszek. „Wszystkie” pozwala wysłać je jeszcze raz.
 async function uncheckSentBefore() {
   let sentBefore = [];
   try {
@@ -149,6 +163,7 @@ async function uncheckSentBefore() {
   for (const item of items) {
     if (parts.has(item.partName)) {
       item.checkbox.checked = false;
+      markSent(item);
       unchecked += 1;
     }
   }
@@ -175,12 +190,19 @@ sendBtn.addEventListener("click", async () => {
   } finally {
     sending = false;
   }
+  const sentParts = new Set((res && res.sentParts) || []);
+  for (const item of items) {
+    if (sentParts.has(item.partName)) {
+      markSent(item);
+    }
+  }
   if (res && res.ok) {
     const skipped = res.skipped ? ` Pominięto: ${res.skipped}.` : "";
-    setStatus(`Wysłano do AsOne: ${AsOneAttachments.photos(res.sent)}.${skipped}`, true);
+    // AsOne nie zapisuje drugi raz zdjęcia, które już ma w folderze produktu.
+    const duplicates = res.duplicates > 0 ? ` Już były w AsOne: ${res.duplicates}.` : "";
+    setStatus(`Wysłano do AsOne: ${AsOneAttachments.photos(res.sent)}.${duplicates}${skipped}`, true);
   } else {
     // Przy kilku zgłoszeniach część zdjęć mogła już dojść – odznaczone, żeby ponowienie nie wysłało ich drugi raz.
-    const sentParts = new Set((res && res.sentParts) || []);
     for (const item of items) {
       if (sentParts.has(item.partName)) {
         item.checkbox.checked = false;

@@ -1,7 +1,7 @@
-// Chrome: service worker, bridge_client.js, image_variants.js i permissions.js przez importScripts. Firefox: zwykłe
-// skrypty tła – wszystkie ładuje manifest (`background.scripts`) przed tym plikiem.
+// Chrome: service worker, bridge_client.js, image_variants.js, permissions.js i sent.js przez importScripts. Firefox:
+// zwykłe skrypty tła – wszystkie ładuje manifest (`background.scripts`) przed tym plikiem.
 if (typeof importScripts === "function") {
-  importScripts("bridge_client.js", "image_variants.js", "permissions.js");
+  importScripts("bridge_client.js", "image_variants.js", "permissions.js", "sent.js");
 }
 
 const MENU_NAME = "asone-send-name";
@@ -110,10 +110,45 @@ async function setRememberedTabName(tabId, name, pageUrl = "", opSeq = Infinity)
   }
 }
 
+// Zdjęcia wysłane z karty (adresy kafelków okienka) – okienko pokazuje przy nich ptaszek. Zapisy jednej karty idą po
+// kolei: dwie wysyłki naraz nie zgubią sobie nawzajem adresów.
+const sentWrites = new Map();
+
+function rememberSentUrls(tabId, pageUrl, urls) {
+  if (!tabId || tabId < 0 || !chrome.storage.session || urls.length === 0) {
+    return Promise.resolve();
+  }
+  const key = `sentUrls:${tabId}`;
+  const write = (sentWrites.get(tabId) || Promise.resolve())
+    .then(async () => {
+      const entry = (await chrome.storage.session.get(key))[key];
+      await chrome.storage.session.set({ [key]: globalThis.AsOneSent.addSent(entry, normalizePageUrl(pageUrl), urls) });
+    })
+    .catch(() => {
+      // Bez zapamiętania okienko po prostu nie pokaże ptaszków.
+    });
+  sentWrites.set(tabId, write);
+  write.then(() => {
+    if (sentWrites.get(tabId) === write) {
+      sentWrites.delete(tabId);
+    }
+  });
+  return write;
+}
+
+async function getSentUrls(tabId, pageUrl) {
+  if (!tabId || tabId < 0 || !chrome.storage.session) {
+    return [];
+  }
+  const key = `sentUrls:${tabId}`;
+  const entry = (await chrome.storage.session.get(key))[key];
+  return globalThis.AsOneSent.sentOnPage(entry, normalizePageUrl(pageUrl));
+}
+
 if (chrome.tabs?.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
     lastNameWriteByTab.delete(tabId);
-    chrome.storage.session?.remove(`tabName:${tabId}`);
+    chrome.storage.session?.remove([`tabName:${tabId}`, `sentUrls:${tabId}`]);
   });
 }
 
@@ -420,6 +455,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       const payload = remembered ? { name: remembered, images: [payloadImage] } : { images: [payloadImage] };
       const res = await callBridge("/open", "POST", payload);
       if (res.ok) {
+        await rememberSentUrls(tabId, tab?.url, [info.srcUrl]);
         const dimsInfo = img.width && img.height ? ` (${img.width}×${img.height})` : "";
         flashBadge("OK", "#1f8f4c", `AsOne: wysłano obraz${dimsInfo}`);
       } else {
@@ -434,7 +470,12 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+// Strona samego dodatku (okienko, Opcje), a nie skrypt wstrzyknięty do strony – ten ma adres strony.
+function fromExtensionPage(sender) {
+  return typeof sender?.url === "string" && sender.url.startsWith(chrome.runtime.getURL(""));
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object") {
     return false;
   }
@@ -449,6 +490,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message.type === "getTabName") {
     getRememberedTabName(message.tabId, message.tabUrl).then((name) => sendResponse({ name }));
+    return true;
+  }
+
+  if (message.type === "getSentUrls") {
+    // Lista zdjęć wysłanych z dowolnej karty – tylko dla stron dodatku.
+    if (!fromExtensionPage(sender)) {
+      sendResponse({ urls: [] });
+      return false;
+    }
+    getSentUrls(message.tabId, message.tabUrl)
+      .then((urls) => sendResponse({ urls }))
+      .catch(() => sendResponse({ urls: [] }));
     return true;
   }
 
@@ -523,6 +576,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         if (cleanName) {
           await setRememberedTabName(tabId, cleanName, message.tabUrl, opSeq);
         }
+        const failed = new Set(failedUrls);
+        await rememberSentUrls(
+          tabId,
+          message.tabUrl,
+          rawItems.map((item) => item.url).filter((url) => !failed.has(url))
+        );
         flashBadge("OK", "#1f8f4c", cleanName ? `AsOne: wysłano „${cleanName}”` : "AsOne: wysłano");
       } else {
         flashBadge("!", "#c62828", `AsOne: ${res.error}`);

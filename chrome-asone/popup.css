@@ -193,6 +193,24 @@ input[type="text"]:focus {
   display: block;
 }
 
+/* Ptaszek: zdjęcie już wysłane do AsOne z tej strony. */
+.sent-mark {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #1f8f4c;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  pointer-events: none;
+}
+
 .card-meta {
   padding: 4px 6px;
   font-size: 11px;

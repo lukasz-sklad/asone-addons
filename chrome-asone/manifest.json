@@ -22,6 +22,7 @@
       "bridge_client.js",
       "image_variants.js",
       "permissions.js",
+      "sent.js",
       "background.js"
     ]
   },
