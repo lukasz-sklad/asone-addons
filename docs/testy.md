@@ -14,6 +14,7 @@
 | Załączniki w Thunderbirdzie: wybór, format po bajtach, nazwa z tematu, podział na zgłoszenia | `node --test tests/test_attachments.js` | Node 22+ |
 | Wywołanie AsOne: adres tylko na tym komputerze, limit czasu (także na odczyt odpowiedzi), błędy połączenia i tokenu | `node --test tests/test_bridge_client.js` | Node 22+ |
 | Dodatek w Thunderbirdzie: manifest, „Połącz z AsOne”, okienko, wysyłka załączników | `tools/thunderbird/uruchom.sh` | Podman |
+| Okienko obu dodatków w prawdziwym panelu Firefoksa i Thunderbirda (skala 1 i 2): rozmiar, bez skakania, stopka na wierzchu, dopasowanie do niższego panelu | `tools/okienko/uruchom.sh` | Podman |
 | Pliki wspólne obu dodatków identyczne | `tools/wspolne.sh` | bash |
 
 Testów galerii w Chromium nie trzeba uruchamiać w systemie: `uruchom.sh` buduje raz obraz kontenera
@@ -33,6 +34,22 @@ Z Firefoksem, geckodriverem i Selenium w systemie działa też `python3 -m unitt
 
 Test w Thunderbirdzie (`tests/thunderbird/test_thunderbird.py`, obraz z `tools/thunderbird/Containerfile`, bez sieci)
 jest opisany w [thunderbird.md](thunderbird.md#test).
+
+### Okienko w prawdziwym panelu
+
+Testy powyżej otwierają okienko w karcie, a tam nie widać, jak Firefox i Thunderbird dopasowują panel do strony.
+`tests/okienko/test_okienko.py` otwiera je naprawdę: Firefox ESR i Thunderbird ESR na wirtualnym ekranie (Xvfb,
+4K, skala 1 i 2), kliknięcie ikony dodatku myszą (xdotool). Firefox pokazuje stronę testową galerii, Thunderbird –
+wiadomość z trzema zdjęciami. Kopia dodatku ma dopisany pomiar (`tests/okienko/pomiar.js`): przez 4 s co 100 ms
+zapisuje rozmiar okienka i strony i wysyła go do testu na losowy port `127.0.0.1`. Test sprawdza:
+
+- trzy kolejne otwarcia: okienko w zwykłym rozmiarze (nie pasek), w ostatnich 1,5 s bez zmian rozmiaru, bez pasków
+  przewijania całej strony, stopka w okienku;
+- zapamiętany rozmiar 800 × 600 i powiększenie otwartego okienka do 110%: strona potrzebuje więcej, niż panel może
+  pokazać, więc przycina się do niego (`fitToPopup`), a stopka zostaje w okienku.
+
+Obraz kontenera (`tools/okienko/Containerfile`) to obraz z `tools/thunderbird` z Firefoksem ESR, Xvfb i xdotool.
+Test zawsze otwiera własny wirtualny ekran, więc uruchomiony poza kontenerem nie rusza myszy na prawdziwym.
 
 ### Strony testowe galerii (`tests/galeria/strony/`)
 
@@ -89,8 +106,9 @@ Narzędzie zachowuje dane JSON-LD i usuwa okna zgody na ciasteczka, które zasł
 Każdy pull request: testy mostka, składnia skryptów powłoki i Pythona, poprawność `manifest.json`, składnia JS,
 testy Node, testy galerii w Chromium (Playwright instalowany w zadaniu), test dodatku w Firefoksie (Firefox
 i geckodriver z obrazu GitHuba, Selenium instalowane w zadaniu), zgodność plików wspólnych obu dodatków
-(`tools/wspolne.sh`) i test dodatku w Thunderbirdzie (`tools/thunderbird/uruchom.sh`: ten sam kontener Podman co
-lokalnie – Ubuntu ma Thunderbirda tylko jako snap). Wynik: `gh pr checks <numer>`.
+(`tools/wspolne.sh`), test dodatku w Thunderbirdzie (`tools/thunderbird/uruchom.sh`: ten sam kontener Podman co
+lokalnie – Ubuntu ma Thunderbirda tylko jako snap) i okienko obu dodatków w prawdziwym panelu
+(`tools/okienko/uruchom.sh`, kontener zbudowany na obrazie z Thunderbirdem). Wynik: `gh pr checks <numer>`.
 
 Automatyczny przegląd kodu (CodeRabbit, `.coderabbit.yaml`) komentuje po polsku. Ma osobne zasady dla mostka
 i dodatku – te same co w [mostek.md](mostek.md) i [dodatek.md](dodatek.md).

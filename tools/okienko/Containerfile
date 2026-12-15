@@ -1,0 +1,7 @@
+# Firefox ESR i Thunderbird ESR na wirtualnym ekranie (Xvfb) z xdotool – do tests/okienko (budowany przez
+# uruchom.sh). Na obrazie z tools/thunderbird: Thunderbird, geckodriver i Selenium już tam są.
+ARG BASE
+FROM ${BASE}
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends firefox-esr xvfb xdotool \
+    && rm -rf /var/lib/apt/lists/*
