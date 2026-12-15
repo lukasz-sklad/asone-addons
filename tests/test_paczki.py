@@ -36,15 +36,26 @@ def run_packager(out_dir: pathlib.Path, *extra_args: str, repo: pathlib.Path = R
         capture_output=True,
         text=True,
         check=True,
+        env=spakuj.clean_git_env(),
     )
     return [pathlib.Path(line.strip()) for line in res.stdout.splitlines() if line.strip()]
 
 
 def git(repo: pathlib.Path, *args: str) -> None:
-    subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True)
+    env = spakuj.clean_git_env({"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull})
+    subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True, env=env)
 
 
 class PackageTests(unittest.TestCase):
+    def setUp(self) -> None:
+        saved = {k: os.environ.pop(k) for k in spakuj.GIT_REPO_ENV_VARS if k in os.environ}
+
+        def restore() -> None:
+            for k in spakuj.GIT_REPO_ENV_VARS:
+                os.environ.pop(k, None)
+            os.environ.update(saved)
+
+        self.addCleanup(restore)
     def test_three_packages_reproducible_and_valid(self) -> None:
         with tempfile.TemporaryDirectory() as tmp1, tempfile.TemporaryDirectory() as tmp2:
             out1 = pathlib.Path(tmp1)
@@ -147,21 +158,33 @@ class PackageTests(unittest.TestCase):
             repo = root / "repo"
             shutil.copytree(REPO / "chrome-asone", repo / "chrome-asone")
             shutil.copytree(REPO / "thunderbird-asone", repo / "thunderbird-asone")
-            git(repo, "init")
-            git(repo, "config", "user.name", "Test")
-            git(repo, "config", "user.email", "test@example.invalid")
-            git(repo, "add", ".")
-            git(repo, "commit", "-m", "init")
+            # Odziedziczony GIT_INDEX_FILE nie może zostać naruszony przez pomocnika `git` ani pakowarkę.
+            fake_index = root / "external.index"
+            fake_index.write_bytes(b"zewnetrzny-indeks")
+            prev_idx = os.environ.get("GIT_INDEX_FILE")
+            os.environ["GIT_INDEX_FILE"] = str(fake_index)
+            try:
+                git(repo, "init")
+                git(repo, "config", "user.name", "Test")
+                git(repo, "config", "user.email", "test@example.invalid")
+                git(repo, "add", ".")
+                git(repo, "commit", "-m", "init")
 
-            # Nieśledzony plik nie może trafić do archiwów.
-            untracked = repo / "chrome-asone" / "lokalny-sekret.js"
-            untracked.write_text("const SECRET = 'x';\n", encoding="utf-8")
+                # Nieśledzony plik nie może trafić do archiwów.
+                untracked = repo / "chrome-asone" / "lokalny-sekret.js"
+                untracked.write_text("const SECRET = 'x';\n", encoding="utf-8")
 
-            out = root / "out"
-            built = spakuj.package_all(repo, out)
-            for pkg in built[:2]:
-                with zipfile.ZipFile(pkg) as zf:
-                    self.assertNotIn("lokalny-sekret.js", zf.namelist())
+                out = root / "out"
+                built = spakuj.package_all(repo, out)
+                self.assertEqual(fake_index.read_bytes(), b"zewnetrzny-indeks")
+                for pkg in built[:2]:
+                    with zipfile.ZipFile(pkg) as zf:
+                        self.assertNotIn("lokalny-sekret.js", zf.namelist())
+            finally:
+                if prev_idx is None:
+                    os.environ.pop("GIT_INDEX_FILE", None)
+                else:
+                    os.environ["GIT_INDEX_FILE"] = prev_idx
 
             # Złamanie po utworzeniu wcześniejszych paczek (dowiązanie w thunderbird-asone) nie zostawia .tmp ani półproduktów.
             outside = root / "outside.txt"
@@ -174,6 +197,24 @@ class PackageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 spakuj.package_all(repo, out2)
             self.assertEqual(list(out2.iterdir()), [])
+
+    def test_restores_previous_packages_if_replace_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp)
+            cr = out / "asone-chromium-0.1.0.zip"
+            tb = out / "asone-thunderbird-0.1.0.xpi"
+            ff_dir = out / "asone-firefox-0.1.0.xpi"
+            cr.write_bytes(b"stare-chromium")
+            tb.write_bytes(b"stary-thunderbird")
+            ff_dir.mkdir()
+
+            with self.assertRaises(IsADirectoryError):
+                spakuj.package_all(REPO, out)
+
+            self.assertEqual(cr.read_bytes(), b"stare-chromium")
+            self.assertEqual(tb.read_bytes(), b"stary-thunderbird")
+            self.assertTrue(ff_dir.is_dir())
+            self.assertEqual(sorted(p.name for p in out.iterdir()), sorted([cr.name, ff_dir.name, tb.name]))
 
 
 class MockReceiverTests(unittest.TestCase):

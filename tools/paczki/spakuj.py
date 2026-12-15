@@ -21,6 +21,24 @@ import zipfile
 ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 ZIP_FILE_MODE = 0o100644 << 16
 IGNORED_SUFFIXES = {".pyc", ".crx", ".pem"}
+GIT_REPO_ENV_VARS = frozenset({
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_PREFIX",
+    "GIT_CEILING_DIRECTORIES",
+})
+
+
+def clean_git_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Zwraca kopię os.environ pozbawioną zmiennych przekierowujących repozytorium Git."""
+    env = {k: v for k, v in os.environ.items() if k not in GIT_REPO_ENV_VARS}
+    if extra:
+        env.update(extra)
+    return env
 
 
 def should_include(path: pathlib.Path, root: pathlib.Path) -> bool:
@@ -54,6 +72,7 @@ def collect_source_files(repo: pathlib.Path, src: pathlib.Path) -> list[pathlib.
             ["git", "-C", str(repo), "ls-files", "-z", "--", rel_src],
             capture_output=True,
             check=True,
+            env=clean_git_env(),
         )
         candidates: list[pathlib.Path] = []
         for raw_entry in res.stdout.split(b"\x00"):
@@ -184,6 +203,8 @@ def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: boo
     out_dir.mkdir(parents=True, exist_ok=True)
 
     staged: list[tuple[pathlib.Path, pathlib.Path]] = []
+    backups: list[tuple[pathlib.Path, pathlib.Path]] = []
+    placed_new: list[pathlib.Path] = []
     try:
         if not only_thunderbird:
             browser_src = repo / "chrome-asone"
@@ -209,14 +230,31 @@ def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: boo
         staged.append((tmp_path, out_dir / tb_name))
         write_deterministic_zip(repo, tb_src, tmp_path, tb_name, build_thunderbird_manifest(tb_manifest))
 
-        built: list[pathlib.Path] = []
         for tmp_path, final_path in staged:
-            os.replace(tmp_path, final_path)
-            built.append(final_path)
-        return built
+            if os.path.lexists(final_path):
+                if final_path.is_dir() and not final_path.is_symlink():
+                    raise IsADirectoryError(f"Ścieżka docelowa jest katalogiem: {final_path}")
+                fd_bak, bak_name = tempfile.mkstemp(prefix=".asone-bak-", suffix=".tmp", dir=out_dir)
+                os.close(fd_bak)
+                bak_path = pathlib.Path(bak_name)
+                os.replace(final_path, bak_path)
+                backups.append((final_path, bak_path))
+                os.replace(tmp_path, final_path)
+            else:
+                os.replace(tmp_path, final_path)
+                placed_new.append(final_path)
+
+        for _, bak_path in backups:
+            bak_path.unlink(missing_ok=True)
+        return [final_path for _, final_path in staged]
     except Exception:
         for tmp_path, _ in staged:
             tmp_path.unlink(missing_ok=True)
+        for new_path in placed_new:
+            new_path.unlink(missing_ok=True)
+        for orig_path, bak_path in reversed(backups):
+            if os.path.lexists(bak_path):
+                os.replace(bak_path, orig_path)
         raise
 
 
