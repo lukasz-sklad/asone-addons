@@ -508,15 +508,19 @@ if (!first()) {
 if (document.getElementById("status").textContent !== "Wczytuję załączniki…") {
   return "za późno";
 }
+// Odznaczenie i ponowne zaznaczenie: przycisk sprawdzony przy co najmniej jednym zaznaczonym zdjęciu (bez
+// zaznaczonych jest zablokowany i tak). Bez `await` – wczytywanie trwa dalej.
 const box = first();
 const toggle = () => {
   box.checked = !box.checked;
   box.dispatchEvent(new Event("change"));
 };
 toggle();
-const disabled = document.getElementById("send").disabled;
 toggle();
-return disabled;
+if (images.querySelectorAll(".tile input:checked").length === 0) {
+  return "nic nie zaznaczone";
+}
+return document.getElementById("send").disabled;
 """
             for _ in range(5):
                 self.close_tab("popup.html")
