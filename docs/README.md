@@ -9,6 +9,7 @@ Dla osób, które rozwijają dodatek i mostek. Opis dla użytkowników jest w [R
 | [thunderbird.md](thunderbird.md) | Dodatek do Thunderbirda (`thunderbird-asone/`): zdjęcia z załączników, pliki wspólne z dodatkiem przeglądarki, test |
 | [galeria.md](galeria.md) | Rozpoznawanie galerii produktu na stronie (`chrome-asone/gallery.js`) |
 | [mostek.md](mostek.md) | Lokalny mostek HTTP (`bridge/`): API, konfiguracja, usługa, zapis plików, uruchamianie AsOne |
+| [publikacja.md](publikacja.md) | Pakowanie dodatków do sklepów (`tools/paczki/spakuj.sh`), opisy uprawnień i polityka prywatności |
 | [testy.md](testy.md) | Testy, CI, narzędzie do sprawdzania galerii na zapisanych stronach, zasady pracy |
 
 ## Układ repozytorium
@@ -39,6 +40,7 @@ tests/                 testy dodatków (Node, Chromium, Firefox i Thunderbird)
 tools/galeria/         sprawdzanie galerii w Chromium w kontenerze Podman
 tools/firefox/         test dodatku w Firefoksie w kontenerze Podman
 tools/thunderbird/     test dodatku w Thunderbirdzie w kontenerze Podman, pakowanie do .xpi
+tools/paczki/          pakowanie trzech czystych paczek dla sklepów (Chromium, Firefox, Thunderbird)
 tools/wspolne.sh       sprawdzanie i kopiowanie plików wspólnych obu dodatków
 .github/workflows/     CI dla pull requestów
 .coderabbit.yaml       ustawienia automatycznego przeglądu kodu
@@ -53,6 +55,7 @@ tools/galeria/uruchom.sh --testy                            # galeria w Chromium
 tools/firefox/uruchom.sh                                    # dodatek w Firefoksie (Podman)
 tools/thunderbird/uruchom.sh                                # dodatek w Thunderbirdzie (Podman)
 tools/wspolne.sh                                            # pliki wspólne obu dodatków identyczne
+tools/paczki/spakuj.sh                                      # trzy paczki do sklepów (.cache/paczki/)
 ```
 
 Po zmianie plików dodatku wystarczy kliknąć **Odśwież** przy dodatku w `chrome://extensions`. Po zmianie mostka:
