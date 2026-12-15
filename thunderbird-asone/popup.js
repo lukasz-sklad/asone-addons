@@ -9,6 +9,9 @@ const items = [];
 let messageId = null;
 // W trakcie wysyłki przycisk zostaje zablokowany także po zmianie zaznaczenia – bez drugiej wysyłki tych samych zdjęć.
 let sending = false;
+// Do końca wczytywania (z odznaczeniem zdjęć, które już doszły) przycisk jest zablokowany, także gdy w trakcie
+// zmieni się zaznaczenie – inaczej mógłby wysłać je drugi raz.
+let loading = true;
 
 function setStatus(text, ok) {
   statusEl.textContent = text;
@@ -21,7 +24,7 @@ function selected() {
 
 function updateSend() {
   const count = selected().length;
-  sendBtn.disabled = count === 0 || sending;
+  sendBtn.disabled = count === 0 || sending || loading;
   sendBtn.textContent = count > 0 ? `Wyślij do AsOne (${count})` : "Wyślij do AsOne";
 }
 
@@ -103,7 +106,6 @@ async function load() {
     await waitForBackgroundSend();
     await uncheckSentBefore();
   }
-  updateSend();
 }
 
 async function backgroundSending() {
@@ -159,7 +161,7 @@ async function uncheckSentBefore() {
 
 sendBtn.addEventListener("click", async () => {
   const partNames = selected().map((item) => item.partName);
-  if (partNames.length === 0 || messageId == null || sending) {
+  if (partNames.length === 0 || messageId == null || sending || loading) {
     return;
   }
   sending = true;
@@ -357,4 +359,9 @@ window.addEventListener("unload", () => {
   }
 });
 
-load().catch((err) => setStatus(`Nie udało się wczytać wiadomości: ${err.message}`, false));
+load()
+  .catch((err) => setStatus(`Nie udało się wczytać wiadomości: ${err.message}`, false))
+  .finally(() => {
+    loading = false;
+    updateSend();
+  });

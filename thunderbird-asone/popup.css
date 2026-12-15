@@ -80,7 +80,8 @@ input[type="text"] {
   align-content: start;
   gap: 8px;
   padding: 10px 12px;
-  min-height: 120px;
+  /* W małym okienku kurczy się (i przewija) lista, a przycisk wysyłki zostaje widoczny. */
+  min-height: 0;
 }
 
 .tile {

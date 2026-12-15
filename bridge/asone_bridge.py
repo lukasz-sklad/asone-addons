@@ -105,6 +105,18 @@ def normalize_name(raw: str) -> str:
     return " ".join(raw.split())
 
 
+def is_avif(data: bytes) -> bool:
+    """AVIF jak w AsOne (`is_avif`): pudełko `ftyp` z marką `avif` albo `avis` – główną albo zgodną (np. `mif1`
+    z `avif` wśród zgodnych). Tak samo rozpoznaje go dodatek do Thunderbirda."""
+    if len(data) < 16 or data[4:8] != b"ftyp":
+        return False
+    avif = (b"avif", b"avis")
+    if data[8:12] in avif:
+        return True
+    size = min(max(int.from_bytes(data[:4], "big"), 16), len(data))
+    return any(data[at : at + 4] in avif for at in range(16, size - 3, 4))
+
+
 def detect_image_extension(data: bytes) -> str | None:
     """Rozpoznaje wspierane formaty po sygnaturze binarnej (magic bytes)."""
     if len(data) >= 3 and data[:3] == b"\xff\xd8\xff":
@@ -113,7 +125,7 @@ def detect_image_extension(data: bytes) -> str | None:
         return ".png"
     if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return ".webp"
-    if len(data) >= 12 and data[4:8] == b"ftyp" and (data[8:12] in (b"avif", b"avis") or b"avif" in data[8:32]):
+    if is_avif(data):
         return ".avif"
     if len(data) >= 6 and data[:6] in (b"GIF87a", b"GIF89a"):
         return ".gif"

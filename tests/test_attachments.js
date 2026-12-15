@@ -3,13 +3,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  batches,
   cleanSubject,
   imageFilename,
   imageFormat,
   isImageCandidate,
   photos,
   shortName,
+  startsNewBatch,
   MAX_BATCH_BYTES,
   MAX_IMAGES,
 } = require("../thunderbird-asone/attachments.js");
@@ -95,11 +95,24 @@ test("nagłówek pliku do rozpoznania formatu", () => {
 test("podział na zgłoszenia: najwyżej 100 zdjęć i limit bajtów", () => {
   assert.equal(MAX_IMAGES, 100);
   assert.ok(Math.ceil(MAX_BATCH_BYTES / 3) * 4 < 128 * 1024 * 1024, "base64 mieści się w 128 MiB odbiornika");
-  const small = Array.from({ length: 250 }, (_, i) => ({ id: i, size: 1000 }));
-  assert.deepEqual(batches(small).map((b) => b.length), [100, 100, 50]);
-  const big = [{ size: 60 }, { size: 50 }, { size: 10 }, { size: 200 }, { size: 5 }];
-  assert.deepEqual(batches(big, 100, 100).map((b) => b.map((i) => i.size)), [[60], [50, 10], [200], [5]]);
-  assert.deepEqual(batches([]), []);
+  // Tło dokłada zdjęcia po kolei do bieżącego zgłoszenia i wysyła je, gdy następne już się nie zmieści.
+  const split = (sizes, ...limits) => {
+    const out = [];
+    let current = [];
+    for (const size of sizes) {
+      const bytes = current.reduce((sum, s) => sum + s, 0);
+      if (startsNewBatch(current.length, bytes, size, ...limits)) {
+        out.push(current);
+        current = [];
+      }
+      current.push(size);
+    }
+    return current.length > 0 ? [...out, current] : out;
+  };
+  assert.deepEqual(split(Array(250).fill(1000)).map((b) => b.length), [100, 100, 50]);
+  assert.deepEqual(split([60, 50, 10, 200, 5], 100, 100), [[60], [50, 10], [200], [5]]);
+  assert.deepEqual(split([]), []);
+  assert.equal(startsNewBatch(0, 0, MAX_BATCH_BYTES * 2), false, "pierwsze zdjęcie zawsze trafia do zgłoszenia");
 });
 
 test("liczba zdjęć po polsku", () => {

@@ -28,7 +28,9 @@ dodatku.
     to co innego – nagłówek wiadomości, która sama jest załącznikiem);
   - `sendAttachments` (`messageId`, `partNames`, `name`): każdy załącznik z `getAttachmentFile`, format po
     pierwszych bajtach (inne pliki są pomijane), base64 przez `FileReader`, `POST /open`. Więcej niż 100 zdjęć albo
-    ok. 90 MiB – kilka zgłoszeń z tą samą nazwą (odbiornik przyjmuje do 100 zdjęć i 128 MiB). Odpowiedź:
+    ok. 90 MiB – kilka zgłoszeń z tą samą nazwą (odbiornik przyjmuje do 100 zdjęć i 128 MiB). Thunderbird podaje
+    załącznik jako plik w pamięci, więc zdjęcia są czytane po kolei i dokładane do bieżącego zgłoszenia, które
+    wychodzi, gdy następne się w nim nie zmieści – w pamięci jest najwyżej jedno zgłoszenie. Odpowiedź:
     `{ ok, sent, skipped, sentParts, error?, missingToken? }`; `sentParts` to załączniki z przyjętych zgłoszeń,
     także gdy kolejne się nie uda. Po każdym przyjętym zgłoszeniu tło dopisuje jego załączniki do
     `storage.session` (`sentParts:<id wiadomości>`, do zamknięcia Thunderbirda). Druga wysyłka z tej samej
@@ -40,12 +42,13 @@ dodatku.
   nie wyświetla), nazwa z tematu do poprawienia i wysyłka zaznaczonych przez tło. Okienko zamyka się, gdy AsOne
   wysuwa się na wierzch – wysyłkę kończy tło.
   - Zdjęcia, które już doszły do AsOne z tej wiadomości, są odznaczone: po błędzie (`sentParts` z odpowiedzi)
-    i po ponownym otwarciu (wpis tła w `storage.session`); „Wszystkie” pozwala wysłać je jeszcze raz. Otwarte
-    w trakcie wysyłki czeka na jej koniec z zablokowanym przyciskiem.
+    i po ponownym otwarciu (wpis tła w `storage.session`); „Wszystkie” pozwala wysłać je jeszcze raz. Do końca
+    wczytywania przycisk jest zablokowany, także po zmianie zaznaczenia; otwarte w trakcie wysyłki czeka na jej
+    koniec.
   - Nazwy plików skrócone w środku do 15 znaków (`shortName`: „zaslo…50-3.webp”), pełne w podpowiedzi; zdjęcie
     wklejone w treść bez nazwy ma podpis „z treści”.
   - Uchwyt w prawym dolnym rogu rozciąga okienko (360 × 260 do 800 × 600 px – więcej Thunderbird nie pokaże),
-    a lista zdjęć dostaje więcej kolumn. Dwuklik w uchwyt rozciąga je pionowo na pełną wysokość, drugi wraca do
+    a lista zdjęć dostaje więcej kolumn. W najmniejszym kurczy się (i przewija) lista, przycisk wysyłki zostaje. Dwuklik w uchwyt rozciąga je pionowo na pełną wysokość, drugi wraca do
     rozmiaru sprzed rozciągnięcia. Rozmiar jest w `storage.local` (`popupSize`); rozciągnięty niesie poprzedni
     (`before`), więc drugi dwuklik działa także po ponownym otwarciu okienka.
   - Strona okienka się nie przewija (`overflow: hidden`), tylko lista zdjęć. Gdy panel jest choć trochę niższy niż
@@ -63,7 +66,7 @@ dodatku.
   - `imageFilename`: nazwa dla AsOne; zdjęcie wklejone w treść (`cid:`) często nie ma nazwy – wtedy
     `zdjecie-<nr>` z rozszerzeniem z formatu;
   - `cleanSubject`: temat bez „Re:”, „Fwd:”, „Fw:”, „Odp:”, „PD:” (także „Re[2]:” i powtórzonych);
-  - `batches`, `photos` (liczba zdjęć po polsku).
+  - `startsNewBatch` (czy zdjęcie zaczyna nowe zgłoszenie), `photos` (liczba zdjęć po polsku).
 - **Wspólne z dodatkiem przeglądarki** (kopie z `chrome-asone/`): `bridge_client.js`, `pairing.js`, `options.html`,
   `options.js` i ikony. Zmiany robi się w `chrome-asone/`, potem `tools/wspolne.sh --kopiuj`; CI sprawdza, że
   kopie są identyczne. `pairing.js` rozpoznaje Thunderbirda po `Thunderbird/` w nagłówku przeglądarki
@@ -103,11 +106,13 @@ bez okna w kontenerze Podman, bez sieci.
     udający JPEG pominięte;
   - okienko: miniatury, nazwę z tematu, wysyłkę tylko zaznaczonych z poprawioną nazwą;
   - 101 zdjęć (dwa zgłoszenia), gdy AsOne odrzuci drugie: okienko odznacza 100 zdjęć, które już doszły, także
-    otwarte ponownie; ponowienie wysyła tylko brakujące, potem odznaczone są wszystkie;
+    otwarte ponownie (do końca wczytywania przycisk zablokowany także po zmianie zaznaczenia); ponowienie wysyła
+    tylko brakujące, potem odznaczone są wszystkie;
   - okienko zamknięte w trakcie wysyłki i otwarte ponownie: „Trwa wysyłka…” z zablokowanym przyciskiem, druga
     wysyłka z tej wiadomości odrzucona, po końcu odznaczone to, co doszło;
   - skróconą nazwę długiego pliku, brak paska przewijania całej strony przy treści wyższej niż panel i dwuklik
-    w uchwyt: pełna wysokość, po ponownym otwarciu nadal, drugi dwuklik – rozmiar domyślny.
+    w uchwyt: pełna wysokość, po ponownym otwarciu nadal, drugi dwuklik – rozmiar domyślny; w najmniejszym
+    okienku (360 × 260) przycisk wysyłki widoczny.
 - **Udawany AsOne** działa na losowym porcie, innym niż 47321.
 
 Menu pod prawym przyciskiem sprawdza się ręcznie: Thunderbird bez ekranu nie pokazuje menu załączników.

@@ -118,25 +118,10 @@
   }
 
   // Zgłoszenia do AsOne: najwyżej `maxCount` zdjęć i `maxBytes` bajtów w każdym, w kolejności załączników.
+  // Czy zdjęcie o rozmiarze `size` zaczyna nowe zgłoszenie, gdy bieżące ma `count` zdjęć i `bytes` bajtów.
   // Zdjęcie większe od limitu idzie samo – odbiornik odpowie błędem o rozmiarze.
-  function batches(items, maxCount = MAX_IMAGES, maxBytes = MAX_BATCH_BYTES) {
-    const out = [];
-    let current = [];
-    let bytes = 0;
-    for (const item of items) {
-      const size = Number(item && item.size) || 0;
-      if (current.length > 0 && (current.length >= maxCount || bytes + size > maxBytes)) {
-        out.push(current);
-        current = [];
-        bytes = 0;
-      }
-      current.push(item);
-      bytes += size;
-    }
-    if (current.length > 0) {
-      out.push(current);
-    }
-    return out;
+  function startsNewBatch(count, bytes, size, maxCount = MAX_IMAGES, maxBytes = MAX_BATCH_BYTES) {
+    return count > 0 && (count >= maxCount || bytes + size > maxBytes);
   }
 
   // „1 zdjęcie”, „3 zdjęcia”, „5 zdjęć”, „22 zdjęcia”.
@@ -154,13 +139,13 @@
   }
 
   const api = {
-    batches,
     cleanSubject,
     imageFilename,
     imageFormat,
     isImageCandidate,
     photos,
     shortName,
+    startsNewBatch,
     HEADER_BYTES,
     MAX_BATCH_BYTES,
     MAX_IMAGES,
