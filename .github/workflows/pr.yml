@@ -45,6 +45,8 @@ jobs:
           done
       - name: Wspólne pliki dodatków (chrome-asone/ i thunderbird-asone/) identyczne
         run: tools/wspolne.sh
+      - name: Paczki do sklepów (Chromium, Firefox, Thunderbird)
+        run: python3 -m unittest discover -s tests -p "test_paczki.py" -v
       - name: Składnia JS rozszerzenia i testów
         run: |
           shopt -s nullglob

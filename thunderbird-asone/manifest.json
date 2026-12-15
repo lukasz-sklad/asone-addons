@@ -3,6 +3,7 @@
   "name": "AsOne — Zdjęcia z poczty",
   "description": "Otwiera zdjęcia z załączników wiadomości bezpośrednio w programie AsOne.",
   "version": "0.1.0",
+  "homepage_url": "https://asone.lmk.one/",
   "permissions": [
     "messagesRead",
     "menus",

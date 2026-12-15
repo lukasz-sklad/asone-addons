@@ -17,6 +17,7 @@
 | Dodatek w Thunderbirdzie: manifest, „Połącz z AsOne”, okienko, wysyłka załączników | `tools/thunderbird/uruchom.sh` | Podman |
 | Okienko obu dodatków w prawdziwym panelu Firefoksa i Thunderbirda (skala 1 i 2): rozmiar, bez skakania, stopka na wierzchu, dopasowanie do niższego panelu, Thunderbird w powiększeniu 200% | `tools/okienko/uruchom.sh` | Podman |
 | Pliki wspólne obu dodatków identyczne | `tools/wspolne.sh` | bash |
+| Paczki do sklepów (Chromium, Firefox, Thunderbird): powtarzalność i manifesty | `python3 -m unittest discover -s tests -p "test_paczki.py" -v` | Python 3 |
 
 Testów galerii w Chromium nie trzeba uruchamiać w systemie: `uruchom.sh` buduje raz obraz kontenera
 z Playwright i Chromium (`tools/galeria/Containerfile`) i uruchamia testy w nim, bez sieci. Z zainstalowanym
