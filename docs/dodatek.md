@@ -27,6 +27,15 @@ Ten sam katalog działa w Chrome i przeglądarkach na Chromium (Brave, Edge, Ope
    w grupie jest wariant o nieznanych wymiarach (`hasUnmeasured`) – np. pełny obraz z `data-zoom-image`.
 5. „Otwórz zaznaczone w AsOne”: prośba o dostęp do obcych domen (jeśli trzeba), potem komunikat `sendToAsOne`
    do workera z adresami i wariantami wybranych zdjęć.
+6. Rozmiar: uchwyt w prawym dolnym rogu rozciąga okienko (420 × 360 do 800 × 600 px), rozmiar jest w
+   `storage.local` (`popupSize`), dwuklik przywraca domyślny. Strona okienka się nie przewija (`overflow: hidden`),
+   tylko galeria – pasek przewijania całej strony zasłaniałby uchwyt. Okienko dopasowuje do strony przeglądarka,
+   z opóźnieniem; strona dopasowuje się do okienka (`fitToPopup`) tylko wtedy, gdy to nie może urosnąć: 250 ms po
+   ostatniej zmianie rozmiaru, bez cofania przycięcia (cofa je dopiero nowy rozmiar z uchwytu) i bez najmniejszej
+   wysokości 360 px – w niższym okienku kurczy się galeria, stopka zostaje. Zgłoszenia zmiany
+   rozmiaru bez zmiany (powiększone okienko dostaje je co ok. 100 ms) dopasowania nie odkładają. Przycinanie od
+   razu (`ResizeObserver`) łapało okienko, którego przeglądarka jeszcze nie powiększyła: w Firefoksie zostawał
+   pasek szeroki na 16 px albo pusty pas pod galerią, a okienko i strona zmieniały rozmiar w kółko.
 
 ### `content.js` – obrazy i nazwa ze strony
 

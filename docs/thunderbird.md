@@ -55,9 +55,10 @@ dodatku.
     strona, pasek przewijania całej strony sięgałby do prawego dolnego rogu i zasłaniał uchwyt.
   - Panel dopasowuje do strony Thunderbird, z opóźnieniem. Strona dopasowuje się do panelu (`fitToPopup`) tylko
     wtedy, gdy ten nie może urosnąć: 250 ms po ostatniej zmianie rozmiaru i bez cofania przycięcia (cofa je dopiero
-    nowy rozmiar z uchwytu). Przycinanie od razu (`ResizeObserver`, jak w okienku dodatku przeglądarki) łapało
-    stary, mały panel, zanim Thunderbird go powiększył: zapamiętany rozmiar nie działał, podpisy były ucięte,
-    a panel i strona zmieniały rozmiar w kółko (ok. 60 razy na sekundę).
+    nowy rozmiar z uchwytu). Zgłoszenia zmiany rozmiaru bez zmiany (powiększony panel dostaje je co ok. 100 ms)
+    dopasowania nie odkładają. Przycinanie od razu (`ResizeObserver`) łapało stary, mały panel, zanim Thunderbird
+    go powiększył: zapamiętany rozmiar nie działał, podpisy były ucięte, a panel i strona zmieniały rozmiar
+    w kółko (ok. 60 razy na sekundę).
 - **`attachments.js`** – same funkcje, testy w Node (`tests/test_attachments.js`):
   - `isImageCandidate`: typ `image/*` albo rozszerzenie zdjęcia (część poczty podaje
     `application/octet-stream`); tylko zwykłe załączniki, bez usuniętych, odłączonych i linków do chmury;

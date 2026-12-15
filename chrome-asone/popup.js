@@ -341,23 +341,50 @@ sendSelectedBtn.addEventListener("click", async () => {
   updateSendButton();
 });
 
-// Przy powiększeniu stron (np. 110 %) albo rozciągniętym okienku bywa ono większe, niż przeglądarka pozwala
-// (800 × 600 px), i przewijałoby się całe. Wtedy dopasowuje się do widocznej części, a przewija się tylko galeria.
+// Przeglądarka sama dopasowuje okienko do strony (do 800 × 600 px), ale z opóźnieniem. Strona dopasowuje się do
+// okienka tylko wtedy, gdy to nie może urosnąć (np. powiększenie stron 110 % albo brak miejsca na ekranie): po
+// ustaniu zmian rozmiaru i bez cofania przycięcia. Przycinana od razu, przycinała się do okienka, którego przeglądarka
+// jeszcze nie powiększyła – w Firefoksie zostawał pasek szeroki na 16 px albo pusty pas pod galerią, a okienko
+// i strona zmieniały rozmiar w kółko. Przewija się wtedy tylko galeria.
+const FIT_DELAY_MS = 250;
+let fitTimer = null;
+let lastViewSize = "";
+
+// Dokładny rozmiar okienka, z ułamkiem piksela (przy powiększeniu 110 % np. 733,33 px; `innerWidth` podaje 733).
+function viewSize() {
+  const view = window.visualViewport;
+  return view ? { width: view.width, height: view.height } : { width: window.innerWidth, height: window.innerHeight };
+}
+
 function fitToPopup() {
   const style = document.body.style;
-  style.maxWidth = "";
-  style.maxHeight = "";
-  const page = document.documentElement;
-  if (page.scrollHeight > window.innerHeight) {
-    style.maxHeight = `${window.innerHeight}px`;
+  const rect = document.body.getBoundingClientRect();
+  const view = viewSize();
+  if (rect.height > view.height + 1) {
+    // Bez najmniejszej wysokości z popup.css (360 px) – w niższym okienku stopka zostaje widoczna, kurczy się galeria.
+    style.minHeight = "0";
+    style.maxHeight = `${view.height}px`;
   }
-  if (page.scrollWidth > window.innerWidth) {
-    style.maxWidth = `${window.innerWidth}px`;
+  if (rect.width > view.width + 1) {
+    style.maxWidth = `${view.width}px`;
   }
 }
 
-window.addEventListener("resize", fitToPopup);
-new ResizeObserver(fitToPopup).observe(document.body);
+function fitLater() {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(fitToPopup, FIT_DELAY_MS);
+}
+
+// Firefox przy powiększonym okienku (np. 110 %) zgłasza zmianę rozmiaru co ok. 100 ms, choć rozmiar się nie zmienia.
+// Takie zgłoszenia nie odkładają dopasowania – inaczej nie doszłoby do niego nigdy.
+window.addEventListener("resize", () => {
+  const { width, height } = viewSize();
+  const size = `${width}×${height}`;
+  if (size !== lastViewSize) {
+    lastViewSize = size;
+    fitLater();
+  }
+});
 
 // Rozciąganie okienka za prawy dolny róg: w prawo i w dół – większe. Rozmiar jest zapamiętany, dwuklik
 // przywraca domyślny. Więcej niż 800 × 600 px przeglądarka i tak nie pokaże.
@@ -376,6 +403,10 @@ function clampSize(width, height) {
 
 function applyPopupSize(size) {
   const style = document.body.style;
+  // Nowy rozmiar wybrany przez użytkownika – bez wcześniejszego przycięcia; okienko urośnie za stroną.
+  style.maxWidth = "";
+  style.maxHeight = "";
+  style.minHeight = "";
   if (size) {
     style.setProperty("--popup-width", `${size.width}px`);
     style.setProperty("--popup-height", `${size.height}px`);
@@ -385,7 +416,7 @@ function applyPopupSize(size) {
     style.removeProperty("--popup-height");
     style.removeProperty("--popup-max-height");
   }
-  fitToPopup();
+  fitLater();
 }
 
 function currentPopupSize() {
