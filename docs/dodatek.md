@@ -35,7 +35,8 @@ Ten sam katalog działa w Chrome i przeglądarkach na Chromium (Brave, Edge, Ope
    wysokości 360 px – w niższym okienku kurczy się galeria, stopka zostaje. Zgłoszenia zmiany
    rozmiaru bez zmiany (powiększone okienko dostaje je co ok. 100 ms) dopasowania nie odkładają. Przycinanie od
    razu (`ResizeObserver`) łapało okienko, którego przeglądarka jeszcze nie powiększyła: w Firefoksie zostawał
-   pasek szeroki na 16 px albo pusty pas pod galerią, a okienko i strona zmieniały rozmiar w kółko.
+   pasek szeroki na 16 px albo pusty pas pod galerią, a okienko i strona zmieniały rozmiar w kółko. Prawdziwy
+   panel w Firefoksie i Thunderbirdzie sprawdza `tests/okienko` ([testy.md](testy.md#okienko-w-prawdziwym-panelu)).
 
 ### `content.js` – obrazy i nazwa ze strony
 

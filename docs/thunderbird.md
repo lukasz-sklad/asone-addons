@@ -98,8 +98,8 @@ bez okna w kontenerze Podman, bez sieci.
 - **Wiadomości:** pliki `.eml` otwierane przez `messageDisplay.open({ file })`, bez konta pocztowego.
 - **Okienko:** przy dodatkach w głównym procesie Thunderbird nie wczytuje panelu okienka (także z ekranem), więc
   test otwiera `popup.html` jako kartę w tle. Aktywna zostaje karta z wiadomością, którą okienko znajduje tak jak
-  po kliknięciu przycisku. Rozmiar prawdziwego panelu (zapamiętany rozmiar, przeciąganie uchwytu) sprawdza się
-  ręcznie.
+  po kliknięciu przycisku. Rozmiar prawdziwego panelu sprawdza osobny test na wirtualnym ekranie
+  ([testy.md](testy.md#okienko-w-prawdziwym-panelu)); przeciąganie uchwytu – ręcznie.
 - **Sprawdza:**
   - manifest bez ostrzeżeń;
   - „Połącz z AsOne” (`Origin`, nazwa „Thunderbird”, token) i test połączenia;

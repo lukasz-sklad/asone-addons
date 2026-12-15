@@ -48,7 +48,7 @@ jobs:
       - name: Składnia JS rozszerzenia i testów
         run: |
           shopt -s nullglob
-          for f in chrome-asone/*.js thunderbird-asone/*.js tests/*.js; do
+          for f in chrome-asone/*.js thunderbird-asone/*.js tests/*.js tests/okienko/*.js; do
             node --check "$f"
           done
       - name: Testy wariantów obrazów, parserów wymiarów, kluczy galerii, parowania i załączników (Node)
@@ -67,3 +67,6 @@ jobs:
       - name: Dodatek w Thunderbirdzie (manifest, parowanie, okienko, wysyłka załączników)
         # Thunderbird ESR z Debiana w kontenerze Podman – ten sam co lokalnie (na Ubuntu jest tylko jako snap).
         run: tools/thunderbird/uruchom.sh
+      - name: Okienko dodatków w prawdziwym panelu (Firefox i Thunderbird na wirtualnym ekranie)
+        # Kliknięcie ikony na ekranie Xvfb; obraz budowany na obrazie z Thunderbirdem z poprzedniego kroku.
+        run: tools/okienko/uruchom.sh
