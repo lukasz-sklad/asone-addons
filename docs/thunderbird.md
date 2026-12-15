@@ -17,7 +17,7 @@ Manifest V3, Thunderbird 140 lub nowszy (`strict_min_version`), identyfikator `m
 
 Dodatek nie ma dostępu do stron WWW, kont ani wysyłania poczty. `data_collection_permissions` podaje
 `personalCommunications`: treść wiadomości (zdjęcia z załączników) wychodzi z Thunderbirda, choć tylko do AsOne na
-`127.0.0.1`. Do AsOne nie są potrzebne uprawnienia do adresów – odbiornik odpowiada z nagłówkami CORS dla `Origin`
+tym komputerze – innego adresu dodatek nie przyjmuje (`isLocalBridgeUrl`, opis w [dodatek.md](dodatek.md)). Do AsOne nie są potrzebne uprawnienia do adresów – odbiornik odpowiada z nagłówkami CORS dla `Origin`
 dodatku.
 
 ## Pliki

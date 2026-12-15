@@ -289,6 +289,42 @@ for (const [id, url] of [["dana", "https://juz-dozwolona.test/a.jpg"], ["nowa", 
         self.assertIn(health["origin"], (None, EXT_ORIGIN))
         self.assertEqual(health["token"], TOKEN)
 
+    def test_adres_tylko_ten_komputer(self):
+        """Adres AsOne spoza tego komputera: Opcje go nie zapisują i nie łączą się pod niego, a zapisany wcześniej
+        widać po otwarciu Opcji i wysyłka z tła tam nie idzie."""
+        remote = "http://192.168.1.20:47321"
+        error = (
+            "Adres AsOne musi wskazywać ten komputer: http://127.0.0.1:<port> albo http://localhost:<port> "
+            f"(jest: {remote}). Popraw go w Opcjach, w części „Zaawansowane”."
+        )
+        stored = "return (await chrome.storage.local.get({ bridgeUrl: '', token: '' }));"
+        self.ext("await chrome.storage.local.set({ token: args[0] });", TOKEN)
+        try:
+            self.driver.execute_script("document.getElementById('advanced').open = true;")
+            url = self.driver.find_element(By.ID, "bridge-url")
+            url.clear()
+            url.send_keys(remote)
+            status = self.driver.find_element(By.ID, "status")
+            for button in ("save", "pair", "test"):
+                self.driver.execute_script("document.getElementById('status').textContent = '';")
+                self.driver.find_element(By.ID, button).click()
+                WebDriverWait(self.driver, 10).until(lambda d: status.text == error)
+            self.assertEqual(self.ext(stored), {"bridgeUrl": self.receiver, "token": TOKEN})
+
+            # Adres zapisany wcześniej (np. przez starszą wersję): Opcje pokazują błąd od razu, tło nie wysyła.
+            self.ext("await chrome.storage.local.set({ bridgeUrl: args[0] });", remote)
+            self.driver.refresh()
+            WebDriverWait(self.driver, 10).until(lambda d: d.find_element(By.ID, "status").text == error)
+            self.assertTrue(self.driver.execute_script("return document.getElementById('advanced').open;"))
+            self.assertEqual(self.ext("return chrome.runtime.sendMessage({ type: 'testBridge' });"), {"ok": False, "error": error})
+            self.assertEqual([e for e in Receiver.log if e["path"] in ("/pair", "/health", "/open")], [])
+        finally:
+            self.ext("await chrome.storage.local.set({ bridgeUrl: args[0] });", self.receiver)
+            self.driver.refresh()
+            WebDriverWait(self.driver, 10).until(
+                lambda d: d.find_element(By.ID, "bridge-url").get_attribute("value") == self.receiver
+            )
+
     def gallery(self, page: Path) -> dict:
         expected = expectations(page.read_text(encoding="utf-8"))
         Shop.page, Shop.sizes = page, expected["sizes"]

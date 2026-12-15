@@ -1,8 +1,45 @@
 // Wywołanie AsOne (albo mostka asone-bridge) z tła dodatku: adres i token z ustawień, nagłówek X-AsOne-Token
-// i jednolita odpowiedź `{ ok, error?, missingToken? }`. Wspólne dla dodatku przeglądarki (chrome-asone/)
-// i Thunderbirda (thunderbird-asone/) – kopie muszą być identyczne (tools/wspolne.sh).
+// i jednolita odpowiedź `{ ok, error?, missingToken? }`. Opcje biorą stąd adres domyślny i sprawdzenie adresu.
+// Wspólne dla dodatku przeglądarki (chrome-asone/) i Thunderbirda (thunderbird-asone/) – kopie muszą być
+// identyczne (tools/wspolne.sh).
 
 const DEFAULT_BRIDGE_URL = "http://127.0.0.1:47321";
+
+// Adres AsOne tylko na tym komputerze. AsOne nasłuchuje wyłącznie na 127.0.0.1 i przyjmuje tylko adresy 127.0.0.1
+// i localhost, mostek asone-bridge też nasłuchuje tylko na 127.0.0.1. Pod inny adres (np. wpisany przez pomyłkę)
+// token, zdjęcia i nazwy szłyby przez sieć, bez szyfrowania – dodatek ich tam nie wysyła. Port dowolny.
+const LOCAL_BRIDGE_HOSTS = new Set(["127.0.0.1", "localhost"]);
+
+// Adres AsOne na tym komputerze jako sam `http://host:port` (zapytania dostają ścieżkę do niego), inny – null.
+// Bez loginu, ścieżki, parametrów i fragmentu; pusty `?` albo `#` na końcu nic nie znaczy i znika.
+function localBridgeUrl(value) {
+  let url;
+  try {
+    url = new URL(String(value).trim());
+  } catch {
+    return null;
+  }
+  const local =
+    url.protocol === "http:" &&
+    LOCAL_BRIDGE_HOSTS.has(url.hostname) &&
+    !url.username &&
+    !url.password &&
+    url.pathname === "/" &&
+    !url.search &&
+    !url.hash;
+  return local ? url.origin : null;
+}
+
+function isLocalBridgeUrl(value) {
+  return localBridgeUrl(value) !== null;
+}
+
+function localBridgeUrlError(value) {
+  return (
+    "Adres AsOne musi wskazywać ten komputer: http://127.0.0.1:<port> albo http://localhost:<port> " +
+    `(jest: ${value}). Popraw go w Opcjach, w części „Zaawansowane”.`
+  );
+}
 
 // Najdłuższe czekanie na AsOne: wysłanie zgłoszenia i odczyt odpowiedzi. Zgłoszenie do 128 MiB na tym komputerze
 // trwa sekundy – limit tylko kończy zawieszone połączenie, żeby wysyłka skończyła się błędem, a nie czekała bez końca.
@@ -21,7 +58,12 @@ async function getSettings(overrides = {}) {
 }
 
 async function callBridge(path, method, payload, overrides = {}) {
-  const { bridgeUrl, token } = await getSettings(overrides);
+  const settings = await getSettings(overrides);
+  const bridgeUrl = localBridgeUrl(settings.bridgeUrl);
+  if (!bridgeUrl) {
+    return { ok: false, error: localBridgeUrlError(settings.bridgeUrl) };
+  }
+  const { token } = settings;
   if (!token) {
     return {
       ok: false,
@@ -46,6 +88,9 @@ async function callBridge(path, method, payload, overrides = {}) {
           "X-AsOne-Token": token,
         },
         body: payload ? JSON.stringify(payload) : undefined,
+        // AsOne i mostek nie przekierowują. Przekierowanie (np. od innego programu na tym porcie) zabrałoby token
+        // pod inny adres – zapytanie kończy się wtedy błędem.
+        redirect: "error",
         signal: controller.signal,
       });
     } catch (err) {

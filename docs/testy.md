@@ -10,9 +10,9 @@
 | Nazwa przeglądarki i komunikaty parowania z AsOne | `node --test tests/test_pairing.js` | Node 22+ |
 | Prośba o dostęp do domen ze zdjęciami (od razu, bez `await` przed nią) | `node --test tests/test_permissions.js` | Node 22+ |
 | Rozpoznawanie galerii w Chromium | `tools/galeria/uruchom.sh --testy` | Podman |
-| Dodatek w Firefoksie: manifest, „Połącz z AsOne”, pytanie o zgodę, galerie, wysyłka, okienko bez paska przewijania strony i ze stopką w niskim okienku | `tools/firefox/uruchom.sh` | Podman |
+| Dodatek w Firefoksie: manifest, „Połącz z AsOne”, pytanie o zgodę, galerie, wysyłka, okienko bez paska przewijania strony i ze stopką w niskim okienku, adres AsOne tylko na tym komputerze | `tools/firefox/uruchom.sh` | Podman |
 | Załączniki w Thunderbirdzie: wybór, format po bajtach, nazwa z tematu, podział na zgłoszenia | `node --test tests/test_attachments.js` | Node 22+ |
-| Wywołanie AsOne: limit czasu (także na odczyt odpowiedzi), błędy połączenia i tokenu | `node --test tests/test_bridge_client.js` | Node 22+ |
+| Wywołanie AsOne: adres tylko na tym komputerze, limit czasu (także na odczyt odpowiedzi), błędy połączenia i tokenu | `node --test tests/test_bridge_client.js` | Node 22+ |
 | Dodatek w Thunderbirdzie: manifest, „Połącz z AsOne”, okienko, wysyłka załączników | `tools/thunderbird/uruchom.sh` | Podman |
 | Pliki wspólne obu dodatków identyczne | `tools/wspolne.sh` | bash |
 

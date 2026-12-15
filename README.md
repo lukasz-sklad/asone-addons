@@ -33,6 +33,9 @@ wklej go w Opcjach dodatku w części **Zaawansowane** i kliknij **Zapisz**. Mos
 tego samego adresu, więc działa tylko jedno z nich naraz: przed uruchomieniem instalatora wyłącz w AsOne
 **Odbieraj zdjęcia z przeglądarki**.
 
+Adres w części **Zaawansowane** musi wskazywać ten komputer (`http://127.0.0.1:<port>` albo
+`http://localhost:<port>`). Innego dodatek nie przyjmie – zdjęcia i token nie wychodzą z komputera.
+
 ## Jak używać
 
 - **Zdjęcia produktu:** na stronie produktu kliknij ikonę dodatku. Zdjęcia produktu są już zaznaczone –
