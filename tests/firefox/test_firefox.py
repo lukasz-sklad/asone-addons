@@ -412,6 +412,7 @@ return [document.body.style.maxHeight, document.body.getBoundingClientRect().hei
         result = self.gallery(PAGES[0])
         items = [{"url": item["url"], "variants": item.get("variants", [])} for item in result["gallery"]]
         page_url = f"{self.shop}/{PAGES[0].name}"
+        self.assertEqual(result["pageUrl"], page_url, "adres przeskanowanej strony – do ptaszków okienka")
         response = self.ext(
             "return chrome.runtime.sendMessage({ type: 'sendToAsOne', tabId: args[0], tabUrl: args[3], name: args[1], items: args[2] });",
             result["tabId"],

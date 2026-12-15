@@ -86,6 +86,9 @@ async function getRememberedTabName(tabId, pageUrl = "") {
 // Wolniejsze, wcześniej rozpoczęte żądanie nie nadpisze więc nazwy z nowszej strony.
 let nameOpCounter = 0;
 const lastNameWriteByTab = new Map();
+// Karty zamknięte w tej sesji: późna odpowiedź AsOne (wysyłka trwała przy zamykaniu) nie odtwarza ich wpisów
+// usuniętych w `onRemoved`. Numery kart nie wracają w tej samej sesji przeglądarki.
+const closedTabs = new Set();
 
 function startNameOp() {
   nameOpCounter += 1;
@@ -103,7 +106,7 @@ async function setRememberedTabName(tabId, name, pageUrl = "", opSeq = Infinity)
   lastNameWriteByTab.set(tabId, opSeq);
   const key = `tabName:${tabId}`;
   const clean = normalizeName(name);
-  if (clean) {
+  if (clean && !closedTabs.has(tabId)) {
     await chrome.storage.session.set({
       [key]: { name: clean, url: normalizePageUrl(pageUrl) },
     });
@@ -115,13 +118,17 @@ async function setRememberedTabName(tabId, name, pageUrl = "", opSeq = Infinity)
 const sentWrites = new Map();
 
 function rememberSentUrls(tabId, pageUrl, urls) {
-  if (!tabId || tabId < 0 || !chrome.storage.session || urls.length === 0) {
+  if (!tabId || tabId < 0 || !chrome.storage.session || urls.length === 0 || closedTabs.has(tabId)) {
     return Promise.resolve();
   }
   const key = `sentUrls:${tabId}`;
   const write = (sentWrites.get(tabId) || Promise.resolve())
     .then(async () => {
       const entry = (await chrome.storage.session.get(key))[key];
+      // Sprawdzenie tuż przed zapisem (bez `await` pomiędzy): karta zamknięta w trakcie – wpisu już nie ma.
+      if (closedTabs.has(tabId)) {
+        return;
+      }
       await chrome.storage.session.set({ [key]: globalThis.AsOneSent.addSent(entry, normalizePageUrl(pageUrl), urls) });
     })
     .catch(() => {
@@ -147,6 +154,7 @@ async function getSentUrls(tabId, pageUrl) {
 
 if (chrome.tabs?.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
+    closedTabs.add(tabId);
     lastNameWriteByTab.delete(tabId);
     chrome.storage.session?.remove([`tabName:${tabId}`, `sentUrls:${tabId}`]);
   });

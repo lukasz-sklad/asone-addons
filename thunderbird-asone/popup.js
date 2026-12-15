@@ -196,10 +196,10 @@ sendBtn.addEventListener("click", async () => {
       markSent(item);
     }
   }
+  // AsOne nie zapisuje drugi raz zdjęcia, które już ma w folderze produktu – także przy częściowej wysyłce.
+  const duplicates = res && res.duplicates > 0 ? ` Już były w AsOne: ${res.duplicates}.` : "";
   if (res && res.ok) {
     const skipped = res.skipped ? ` Pominięto: ${res.skipped}.` : "";
-    // AsOne nie zapisuje drugi raz zdjęcia, które już ma w folderze produktu.
-    const duplicates = res.duplicates > 0 ? ` Już były w AsOne: ${res.duplicates}.` : "";
     setStatus(`Wysłano do AsOne: ${AsOneAttachments.photos(res.sent)}.${duplicates}${skipped}`, true);
   } else {
     // Przy kilku zgłoszeniach część zdjęć mogła już dojść – odznaczone, żeby ponowienie nie wysłało ich drugi raz.
@@ -209,7 +209,7 @@ sendBtn.addEventListener("click", async () => {
       }
     }
     const partial = sentParts.size > 0 ? ` Doszło już: ${AsOneAttachments.photos(sentParts.size)} (odznaczone).` : "";
-    setStatus(`${(res && res.error) || "Błąd wysyłki do AsOne."}${partial}`, false);
+    setStatus(`${(res && res.error) || "Błąd wysyłki do AsOne."}${partial}${duplicates}`, false);
   }
   updateSend();
 });

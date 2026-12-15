@@ -44,7 +44,7 @@ dodatku.
   - Zdjęcia, które już doszły do AsOne z tej wiadomości, mają ptaszek ✓ (po każdej wysyłce i po ponownym
     otwarciu) i są odznaczone: po błędzie (`sentParts` z odpowiedzi) i po ponownym otwarciu (wpis tła
     w `storage.session`); „Wszystkie” pozwala wysłać je jeszcze raz. Komunikat po wysyłce podaje też, ile zdjęć
-    AsOne już miał w folderze produktu (suma pól `duplicates` odpowiedzi). Do końca
+    AsOne już miał w folderze produktu (suma pól `duplicates` odpowiedzi), także po częściowej wysyłce. Do końca
     wczytywania przycisk jest zablokowany, także po zmianie zaznaczenia; otwarte w trakcie wysyłki czeka na jej
     koniec.
   - Nazwy plików skrócone w środku do 15 znaków (`shortName`: „zaslo…50-3.webp”), pełne w podpowiedzi; zdjęcie
