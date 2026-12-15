@@ -53,7 +53,12 @@ Dodatkowe pliki wymagane przy zgłoszeniu:
 - **Krótka notatka dla recenzenta (Notes for Reviewers):**
 
 > This extension works only as a local companion for the free, open-source desktop product photo editor AsOne (https://asone.lmk.one/).
-> All network communication with the desktop app is hardcoded-restricted to local loopback addresses (`http://127.0.0.1:<port>` or `http://localhost:<port>`) and authenticated with a per-extension pairing token approved manually inside the desktop app.
-> Steps to test without the desktop app installed:
-> 1. Load the extension and click any product page, then open the extension popup — it lists page/gallery images and lets you adjust the title.
-> 2. Alternatively, run the tiny pure-Python loopback receiver from the repository (`bridge/asone_bridge.py` / `tests/`), or run AsOne desktop app with "Preferences -> Browser add-ons -> Receive photos from browser" enabled, then click "Połącz z AsOne" in extension Options and "Zezwól" in AsOne.
+> All transfers of selected images/attachments and product titles to the desktop app are hardcoded-restricted to local loopback addresses (`http://127.0.0.1:<port>` or `http://localhost:<port>`) and authenticated with a per-extension pairing token approved manually inside the desktop app. (In the browser extension, fetching the user-selected images directly from the active page/CDN occurs strictly inside the browser before forwarding them locally to AsOne.)
+>
+> Steps to test without installing the AsOne desktop app:
+> 1. Load the extension and open any page with images, then click the toolbar icon — the popup detects the product gallery and lets you adjust the title.
+> 2. To test pairing (`POST /pair`), health check (`GET /health`), and sending (`POST /open`) standalone without AsOne installed, start the included pure-Python mock loopback receiver from the repository:
+>    `python3 tests/odbiornik_testowy.py`
+>    Then click **Połącz z AsOne** in the extension Options (the mock issues a test token immediately) and send selected images from the popup or context menu — the mock prints received payloads in the terminal without saving files.
+> 3. Note: `bridge/asone_bridge.py` is a separate optional host bridge for Linux when AsOne is closed; it does not implement `/pair`, requires pasting a token manually into Options -> Zaawansowane, and expects the `asone` desktop binary to be installed.
+> 4. Alternatively, install and run the AsOne desktop app with "Preferences -> Browser add-ons -> Receive photos from browser" enabled, then click "Połącz z AsOne" in extension Options and "Zezwól" in AsOne.

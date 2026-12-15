@@ -12,8 +12,10 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import pathlib
-import sys
+import subprocess
+import tempfile
 import zipfile
 
 ZIP_DATE = (2026, 1, 1, 0, 0, 0)
@@ -30,8 +32,42 @@ def should_include(path: pathlib.Path, root: pathlib.Path) -> bool:
     return not any(part.startswith(".") or part == "__pycache__" for part in rel_parts)
 
 
-def collect_source_files(src: pathlib.Path) -> list[pathlib.Path]:
-    files = [p for p in src.rglob("*") if should_include(p, src)]
+def _assert_no_symlinks(src: pathlib.Path, candidates: list[pathlib.Path]) -> None:
+    if src.is_symlink():
+        raise ValueError(f"Niedozwolone dowiązanie symboliczne w źródłach dodatku: {src}")
+    checked_dirs: set[pathlib.Path] = {src}
+    for path in candidates:
+        if path.is_symlink():
+            raise ValueError(f"Niedozwolone dowiązanie symboliczne w źródłach dodatku: {path}")
+        cur = path.parent
+        while cur not in checked_dirs and cur != cur.parent:
+            if cur.is_symlink():
+                raise ValueError(f"Niedozwolone dowiązanie symboliczne w źródłach dodatku: {cur}")
+            checked_dirs.add(cur)
+            cur = cur.parent
+
+
+def collect_source_files(repo: pathlib.Path, src: pathlib.Path) -> list[pathlib.Path]:
+    if (repo / ".git").exists():
+        rel_src = src.relative_to(repo).as_posix()
+        res = subprocess.run(
+            ["git", "-C", str(repo), "ls-files", "-z", "--", rel_src],
+            capture_output=True,
+            check=True,
+        )
+        candidates: list[pathlib.Path] = []
+        for raw_entry in res.stdout.split(b"\x00"):
+            if not raw_entry:
+                continue
+            path = repo / raw_entry.decode("utf-8")
+            if not path.exists() and not path.is_symlink():
+                raise ValueError(f"Brak pliku śledzonego w gicie: {path}")
+            candidates.append(path)
+    else:
+        candidates = list(src.rglob("*"))
+
+    _assert_no_symlinks(src, candidates)
+    files = [p for p in candidates if should_include(p, src)]
     return sorted(files, key=lambda p: p.relative_to(src).as_posix())
 
 
@@ -77,19 +113,20 @@ def collect_manifest_refs(manifest: dict) -> list[str]:
 
 
 def write_deterministic_zip(
+    repo: pathlib.Path,
     src: pathlib.Path,
-    dest: pathlib.Path,
+    tmp_dest: pathlib.Path,
+    final_name: str,
     manifest: dict,
 ) -> pathlib.Path:
-    files = collect_source_files(src)
+    files = collect_source_files(repo, src)
     rel_names = {p.relative_to(src).as_posix() for p in files}
     for ref in collect_manifest_refs(manifest):
         if ref not in rel_names:
-            raise ValueError(f"{dest.name}: brak pliku '{ref}' wskazanego w manifest.json")
+            raise ValueError(f"{final_name}: brak pliku '{ref}' wskazanego w manifest.json")
 
     manifest_bytes = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(tmp_dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for path in files:
             rel = path.relative_to(src).as_posix()
             info = zipfile.ZipInfo(filename=rel, date_time=ZIP_DATE)
@@ -97,7 +134,7 @@ def write_deterministic_zip(
             info.external_attr = ZIP_FILE_MODE
             data = manifest_bytes if rel == "manifest.json" else path.read_bytes()
             zf.writestr(info, data)
-    return dest
+    return tmp_dest
 
 
 def build_chromium_manifest(base: dict) -> dict:
@@ -134,38 +171,53 @@ def build_thunderbird_manifest(base: dict) -> dict:
     return manifest
 
 
-def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: bool = False) -> list[pathlib.Path]:
-    built: list[pathlib.Path] = []
-    if not only_thunderbird:
-        browser_src = repo / "chrome-asone"
-        browser_manifest = json.loads((browser_src / "manifest.json").read_text(encoding="utf-8"))
-        version = browser_manifest["version"]
-        built.append(
-            write_deterministic_zip(
-                browser_src,
-                out_dir / f"asone-chromium-{version}.zip",
-                build_chromium_manifest(browser_manifest),
-            )
-        )
-        built.append(
-            write_deterministic_zip(
-                browser_src,
-                out_dir / f"asone-firefox-{version}.xpi",
-                build_firefox_manifest(browser_manifest),
-            )
-        )
+def validate_out_dir(repo: pathlib.Path, out_dir: pathlib.Path) -> None:
+    out_resolved = out_dir.resolve()
+    for folder in ("chrome-asone", "thunderbird-asone"):
+        src_resolved = (repo / folder).resolve()
+        if out_resolved == src_resolved or out_resolved.is_relative_to(src_resolved):
+            raise ValueError(f"Katalog wyjściowy nie może leżeć wewnątrz źródeł dodatku: {out_dir}")
 
-    tb_src = repo / "thunderbird-asone"
-    tb_manifest = json.loads((tb_src / "manifest.json").read_text(encoding="utf-8"))
-    tb_version = tb_manifest["version"]
-    built.append(
-        write_deterministic_zip(
-            tb_src,
-            out_dir / f"asone-thunderbird-{tb_version}.xpi",
-            build_thunderbird_manifest(tb_manifest),
-        )
-    )
-    return built
+
+def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: bool = False) -> list[pathlib.Path]:
+    validate_out_dir(repo, out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    staged: list[tuple[pathlib.Path, pathlib.Path]] = []
+    try:
+        if not only_thunderbird:
+            browser_src = repo / "chrome-asone"
+            browser_manifest = json.loads((browser_src / "manifest.json").read_text(encoding="utf-8"))
+            version = browser_manifest["version"]
+            for name, manifest_variant in (
+                (f"asone-chromium-{version}.zip", build_chromium_manifest(browser_manifest)),
+                (f"asone-firefox-{version}.xpi", build_firefox_manifest(browser_manifest)),
+            ):
+                fd, tmp_name = tempfile.mkstemp(prefix=".asone-pkg-", suffix=".tmp", dir=out_dir)
+                os.close(fd)
+                tmp_path = pathlib.Path(tmp_name)
+                staged.append((tmp_path, out_dir / name))
+                write_deterministic_zip(repo, browser_src, tmp_path, name, manifest_variant)
+
+        tb_src = repo / "thunderbird-asone"
+        tb_manifest = json.loads((tb_src / "manifest.json").read_text(encoding="utf-8"))
+        tb_version = tb_manifest["version"]
+        tb_name = f"asone-thunderbird-{tb_version}.xpi"
+        fd, tmp_name = tempfile.mkstemp(prefix=".asone-pkg-", suffix=".tmp", dir=out_dir)
+        os.close(fd)
+        tmp_path = pathlib.Path(tmp_name)
+        staged.append((tmp_path, out_dir / tb_name))
+        write_deterministic_zip(repo, tb_src, tmp_path, tb_name, build_thunderbird_manifest(tb_manifest))
+
+        built: list[pathlib.Path] = []
+        for tmp_path, final_path in staged:
+            os.replace(tmp_path, final_path)
+            built.append(final_path)
+        return built
+    except Exception:
+        for tmp_path, _ in staged:
+            tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
