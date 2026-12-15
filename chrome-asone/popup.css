@@ -16,6 +16,13 @@
   box-sizing: border-box;
 }
 
+/* Strona okienka się nie przewija – tylko galeria. Gdy okienko jest choć trochę niższe niż strona (np. zaokrąglenia
+   przy skalowaniu ekranu), pasek przewijania całej strony sięgałby do prawego dolnego rogu i zasłaniał uchwyt. */
+html,
+body {
+  overflow: hidden;
+}
+
 body {
   margin: 0;
   /* Rozmiar z uchwytu w prawym dolnym rogu (popup.js) – bez niego domyślny. */

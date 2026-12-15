@@ -217,15 +217,23 @@ document.getElementById("open-options").addEventListener("click", () => {
 // zmieniałyby rozmiar w kółko. Przewija się wtedy tylko lista zdjęć.
 const FIT_DELAY_MS = 250;
 let fitTimer = null;
+let lastViewSize = "";
+
+// Dokładny rozmiar okienka, z ułamkiem piksela (przy powiększeniu 110 % np. 733,33 px; `innerWidth` podaje 733).
+function viewSize() {
+  const view = window.visualViewport;
+  return view ? { width: view.width, height: view.height } : { width: window.innerWidth, height: window.innerHeight };
+}
 
 function fitToPopup() {
   const style = document.body.style;
   const rect = document.body.getBoundingClientRect();
-  if (rect.height > window.innerHeight + 1) {
-    style.maxHeight = `${window.innerHeight}px`;
+  const view = viewSize();
+  if (rect.height > view.height + 1) {
+    style.maxHeight = `${view.height}px`;
   }
-  if (rect.width > window.innerWidth + 1) {
-    style.maxWidth = `${window.innerWidth}px`;
+  if (rect.width > view.width + 1) {
+    style.maxWidth = `${view.width}px`;
   }
 }
 
@@ -234,7 +242,16 @@ function fitLater() {
   fitTimer = setTimeout(fitToPopup, FIT_DELAY_MS);
 }
 
-window.addEventListener("resize", fitLater);
+// Okienko powiększone (np. 110 %) dostaje zgłoszenia zmiany rozmiaru co ok. 100 ms, choć rozmiar się nie zmienia.
+// Takie zgłoszenia nie odkładają dopasowania – inaczej nie doszłoby do niego nigdy.
+window.addEventListener("resize", () => {
+  const { width, height } = viewSize();
+  const size = `${width}×${height}`;
+  if (size !== lastViewSize) {
+    lastViewSize = size;
+    fitLater();
+  }
+});
 
 // Rozciąganie okienka za prawy dolny róg (rozmiar zapamiętany). Dwuklik w róg rozciąga je pionowo na pełną
 // wysokość, drugi dwuklik wraca do rozmiaru sprzed rozciągnięcia – także po zamknięciu i ponownym otwarciu

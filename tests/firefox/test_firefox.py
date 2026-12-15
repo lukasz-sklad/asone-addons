@@ -322,6 +322,48 @@ return { ...injection.result, tabId: shop.id };
         self.assertNotIn("error", result, result.get("error"))
         return {**result, "expected": expected}
 
+    def test_okienko_bez_paska_przewijania_strony_i_w_niskim_okienku(self):
+        """Strona okienka wyższa i szersza niż okienko: bez pasków przewijania całej strony – pionowy sięgałby do
+        prawego dolnego rogu i zasłaniał uchwyt. W niskim okienku stopka zostaje widoczna. Okienko otwarte w karcie
+        (prawdziwego nie da się otworzyć z testu)."""
+        with self.driver.context(self.driver.CONTEXT_CHROME):
+            self.driver.execute_script(
+                "gBrowser.selectedTab = gBrowser.addTab(arguments[0], "
+                "{ triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });",
+                f"{EXT_ORIGIN}/popup.html",
+            )
+        WebDriverWait(self.driver, 10).until(lambda d: len(d.window_handles) == 3)
+        popup = next(h for h in self.driver.window_handles if h not in (self.shop_tab, self.options_tab))
+        self.driver.switch_to.window(popup)
+        try:
+            WebDriverWait(self.driver, 10).until(lambda d: d.execute_script("return document.readyState") == "complete")
+            scrollbars = self.driver.execute_script(
+                """
+document.body.style.minHeight = "2000px";
+document.body.style.minWidth = "3000px";
+const html = document.documentElement;
+return [innerWidth - html.clientWidth, innerHeight - html.clientHeight];
+"""
+            )
+            self.assertEqual(scrollbars, [0, 0])
+
+            # Okienko niższe niż najmniejsza wysokość strony (360 px), np. przy braku miejsca na ekranie: strona
+            # dopasowuje się do okienka, kurczy się galeria, a stopka zostaje widoczna.
+            fitted = self.driver.execute_script(
+                """
+document.body.style.minHeight = "";
+document.body.style.minWidth = "";
+window.visualViewport = { width: 420, height: 300 };
+fitToPopup();
+const footer = document.querySelector(".footer").getBoundingClientRect();
+return [document.body.style.maxHeight, document.body.getBoundingClientRect().height <= 300.5, footer.bottom <= 300.5];
+"""
+            )
+            self.assertEqual(fitted, ["300px", True, True])
+        finally:
+            self.driver.close()
+            self.driver.switch_to.window(self.options_tab)
+
     def test_galerie_na_stronach_testowych(self):
         self.assertTrue(PAGES, "brak stron testowych")
         for page in PAGES:
