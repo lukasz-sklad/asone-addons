@@ -48,6 +48,17 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
+/* Środek okienka: nazwa i lista zdjęć. Zwykle przewija się tylko lista. W okienku za niskim nawet na nazwę i pasek
+   listy (np. powiększenie 200 % – Thunderbird nie powiększa wtedy panelu, strona ma 210 × 180 px) przewija się cały
+   środek, a stopka z przyciskiem wysyłki zostaje w okienku. */
+.middle {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
 .name-box {
   display: flex;
   flex-direction: column;
@@ -80,8 +91,9 @@ input[type="text"] {
   align-content: start;
   gap: 8px;
   padding: 10px 12px;
-  /* W małym okienku kurczy się (i przewija) lista, a przycisk wysyłki zostaje widoczny. */
-  min-height: 0;
+  /* W małym okienku kurczy się (i przewija) lista, a przycisk wysyłki zostaje widoczny. Pasek listy zostaje zawsze –
+     niżej przewija się cały środek (`.middle`). */
+  min-height: 48px;
 }
 
 .tile {
@@ -160,8 +172,10 @@ input[type="text"] {
 
 .actions {
   display: flex;
+  /* W wąskim okienku przycisk wysyłki przechodzi do drugiego wiersza, zamiast wyjść poza okienko. */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
 }
 
 .actions .primary-btn {

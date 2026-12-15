@@ -52,7 +52,10 @@ dodatku.
     rozmiaru sprzed rozciągnięcia. Rozmiar jest w `storage.local` (`popupSize`); rozciągnięty niesie poprzedni
     (`before`), więc drugi dwuklik działa także po ponownym otwarciu okienka.
   - Strona okienka się nie przewija (`overflow: hidden`), tylko lista zdjęć. Gdy panel jest choć trochę niższy niż
-    strona, pasek przewijania całej strony sięgałby do prawego dolnego rogu i zasłaniał uchwyt.
+    strona, pasek przewijania całej strony sięgałby do prawego dolnego rogu i zasłaniał uchwyt. W okienku za niskim
+    nawet na nazwę i pasek listy (powiększenie 200 %: Thunderbird nie powiększa już panelu ponad 800 × 600, zostawia
+    go w starym rozmiarze, a strona ma 210 × 180 px) przewija się cały środek – nazwa i lista (`.middle`) – a stopka
+    zostaje; w wąskim okienku przycisk wysyłki przechodzi do drugiego wiersza.
   - Panel dopasowuje do strony Thunderbird, z opóźnieniem. Strona dopasowuje się do panelu (`fitToPopup`) tylko
     wtedy, gdy ten nie może urosnąć: 250 ms po ostatniej zmianie rozmiaru i bez cofania przycięcia (cofa je dopiero
     nowy rozmiar z uchwytu). Zgłoszenia zmiany rozmiaru bez zmiany (powiększony panel dostaje je co ok. 100 ms)

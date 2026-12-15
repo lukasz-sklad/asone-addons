@@ -14,7 +14,7 @@
 | Załączniki w Thunderbirdzie: wybór, format po bajtach, nazwa z tematu, podział na zgłoszenia | `node --test tests/test_attachments.js` | Node 22+ |
 | Wywołanie AsOne: adres tylko na tym komputerze, limit czasu (także na odczyt odpowiedzi), błędy połączenia i tokenu | `node --test tests/test_bridge_client.js` | Node 22+ |
 | Dodatek w Thunderbirdzie: manifest, „Połącz z AsOne”, okienko, wysyłka załączników | `tools/thunderbird/uruchom.sh` | Podman |
-| Okienko obu dodatków w prawdziwym panelu Firefoksa i Thunderbirda (skala 1 i 2): rozmiar, bez skakania, stopka na wierzchu, dopasowanie do niższego panelu | `tools/okienko/uruchom.sh` | Podman |
+| Okienko obu dodatków w prawdziwym panelu Firefoksa i Thunderbirda (skala 1 i 2): rozmiar, bez skakania, stopka na wierzchu, dopasowanie do niższego panelu, Thunderbird w powiększeniu 200% | `tools/okienko/uruchom.sh` | Podman |
 | Pliki wspólne obu dodatków identyczne | `tools/wspolne.sh` | bash |
 
 Testów galerii w Chromium nie trzeba uruchamiać w systemie: `uruchom.sh` buduje raz obraz kontenera
@@ -40,13 +40,16 @@ jest opisany w [thunderbird.md](thunderbird.md#test).
 Testy powyżej otwierają okienko w karcie, a tam nie widać, jak Firefox i Thunderbird dopasowują panel do strony.
 `tests/okienko/test_okienko.py` otwiera je naprawdę: Firefox ESR i Thunderbird ESR na wirtualnym ekranie (Xvfb,
 4K, skala 1 i 2), kliknięcie ikony dodatku myszą (xdotool). Firefox pokazuje stronę testową galerii, Thunderbird –
-wiadomość z trzema zdjęciami. Kopia dodatku ma dopisany pomiar (`tests/okienko/pomiar.js`): przez 4 s co 100 ms
-zapisuje rozmiar okienka i strony i wysyła go do testu na losowy port `127.0.0.1`. Test sprawdza:
+wiadomość z trzema zdjęciami. Kopia dodatku ma dopisany pomiar (`tests/okienko/pomiar.js`): na sygnał testu (od razu
+albo po powiększeniu otwartego okienka) przez 4 s co 100 ms zapisuje rozmiar okienka i strony i wysyła go do testu na
+losowy port `127.0.0.1`. Test sprawdza:
 
 - trzy kolejne otwarcia: okienko w zwykłym rozmiarze (nie pasek), w ostatnich 1,5 s bez zmian rozmiaru, bez pasków
   przewijania całej strony, stopka w okienku;
 - zapamiętany rozmiar 800 × 600 i powiększenie otwartego okienka do 110%: strona potrzebuje więcej, niż panel może
-  pokazać, więc przycina się do niego (`fitToPopup`), a stopka zostaje w okienku.
+  pokazać, więc przycina się do niego (`fitToPopup`), a stopka zostaje w okienku;
+- Thunderbird, powiększenie 200%: panel zostaje w rozmiarze 420 × 360 px ekranu, strona ma 210 × 180 px – stopka
+  z przyciskami (także wysyłki) cała w okienku.
 
 Obraz kontenera (`tools/okienko/Containerfile`) to obraz z `tools/thunderbird` z Firefoksem ESR, Xvfb i xdotool.
 Test zawsze otwiera własny wirtualny ekran, więc uruchomiony poza kontenerem nie rusza myszy na prawdziwym.
