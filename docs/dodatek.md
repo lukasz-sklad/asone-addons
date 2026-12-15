@@ -31,7 +31,8 @@ Ten sam katalog działa w Chrome i przeglądarkach na Chromium (Brave, Edge, Ope
    - Ptaszek ✓: zdjęcie już wysłane z tej strony karty (`getSentUrls`). Worker zapamiętuje adresy kafelków, które
      doszły – z okienka i z menu obrazu – w `storage.session` (`sentUrls:<karta>`; `sent.js`) do zamknięcia karty,
      osobno dla każdej strony (adres bez `#`; najwyżej 20 stron i 500 adresów na kartę). Wysyłka ze strony, z której
-     karta już przeszła dalej, nie zabiera więc ptaszków bieżącej. Kafelek porównuje klucz zdjęcia
+     karta już przeszła dalej, nie zabiera więc ptaszków bieżącej, a odpowiedź, która przyjdzie po zamknięciu karty,
+     nie odtwarza jej wpisu. Kafelek porównuje klucz zdjęcia
      (`canonicalImageKey`) wszystkich swoich wariantów – menu obrazu podaje adres z elementu strony, a kafelek może
      mieć inny wariant. Takie zdjęcia nie są zaznaczane przy otwarciu okienka; „Wszystkie” zaznacza także je.
 6. Rozmiar: uchwyt w prawym dolnym rogu rozciąga okienko (420 × 360 do 800 × 600 px), rozmiar jest w
@@ -47,7 +48,9 @@ Ten sam katalog działa w Chrome i przeglądarkach na Chromium (Brave, Edge, Ope
 
 ### `content.js` – obrazy i nazwa ze strony
 
-Zwraca `{ suggestedName, images, gallery, gallerySource }`.
+Zwraca `{ suggestedName, images, gallery, gallerySource, pageUrl }` (`pageUrl` – adres przeskanowanej strony; okienko
+bierze dla niego zapamiętaną nazwę i ptaszki i dla niego zapisuje wysyłkę, bo sklep mógł zmienić produkt bez
+przeładowania).
 
 - **Nazwa:** zaznaczony tekst, inaczej `h1`, `og:title`, tytuł dokumentu.
 - **Obrazy:** `img` (`currentSrc`, `src`, `srcset`, `data-srcset`, `data-zoom-image`, `data-large`,

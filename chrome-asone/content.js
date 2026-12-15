@@ -205,5 +205,6 @@
     }
   }
 
-  return { suggestedName, images, gallery, gallerySource };
+  // Adres przeskanowanej strony – mógł się zmienić od otwarcia okienka (sklep, który zmienia produkt bez przeładowania).
+  return { suggestedName, images, gallery, gallerySource, pageUrl: location.href };
 })();

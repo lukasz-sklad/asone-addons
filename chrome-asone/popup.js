@@ -178,17 +178,11 @@ async function init() {
   currentTabId = tab.id;
   currentTabUrl = tab.url || "";
 
-  const remembered = await chrome.runtime.sendMessage({
+  let remembered = await chrome.runtime.sendMessage({
     type: "getTabName",
     tabId: currentTabId,
     tabUrl: currentTabUrl,
   });
-  const sent = await chrome.runtime
-    .sendMessage({ type: "getSentUrls", tabId: currentTabId, tabUrl: currentTabUrl })
-    .catch(() => null);
-  for (const url of Array.isArray(sent?.urls) ? sent.urls : []) {
-    sentKeys.add(imageKey(url));
-  }
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId: currentTabId },
@@ -196,6 +190,20 @@ async function init() {
     });
     const data = results?.[0]?.result;
     if (data) {
+      // Nazwa, ptaszki i zapis wysyłki dla strony, którą naprawdę przeskanowano: sklep mógł zmienić produkt (i adres)
+      // bez przeładowania, zanim okienko się otworzyło.
+      if (typeof data.pageUrl === "string" && data.pageUrl && data.pageUrl !== currentTabUrl) {
+        currentTabUrl = data.pageUrl;
+        remembered = await chrome.runtime
+          .sendMessage({ type: "getTabName", tabId: currentTabId, tabUrl: currentTabUrl })
+          .catch(() => null);
+      }
+      const sent = await chrome.runtime
+        .sendMessage({ type: "getSentUrls", tabId: currentTabId, tabUrl: currentTabUrl })
+        .catch(() => null);
+      for (const url of Array.isArray(sent?.urls) ? sent.urls : []) {
+        sentKeys.add(imageKey(url));
+      }
       nameInput.value = remembered?.name || data.suggestedName || "";
       allImages = Array.isArray(data.images) ? data.images : [];
       galleryImages = Array.isArray(data.gallery) ? data.gallery : [];

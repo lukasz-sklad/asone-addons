@@ -487,6 +487,8 @@ return { height: Math.round(body.height), sendVisible: send.bottom <= body.botto
         także otwarte ponownie (zamyka się, gdy AsOne wysuwa się na wierzch). Ponowienie wysyła tylko brakujące."""
         self.ext("await chrome.storage.local.set({ token: args[0] });", TOKEN)
         Receiver.open_limit = 1
+        # Pierwsze zgłoszenie: AsOne miał już 2 z tych zdjęć – liczba widoczna także przy błędzie drugiego.
+        Receiver.duplicates = 2
         tab = self.open_message(eml("Kubek", [("image/png", f"kubek-{i:03}.png", "attachment", PNG) for i in range(101)]))
         state = self.POPUP_STATE
 
@@ -501,8 +503,9 @@ return { height: Math.round(body.height), sendVisible: send.bottom <= body.botto
             WebDriverWait(self.driver, 20).until(lambda _: "Zdjęcia w wiadomości" in self.ext(state, page="popup.html")["status"])
             self.ext("document.getElementById('send').click();", page="popup.html")
             WebDriverWait(self.driver, 20).until(lambda _: "Brak miejsca" in self.ext(state, page="popup.html")["status"])
+            Receiver.duplicates = 0
             result = self.ext(state, page="popup.html")
-            self.assertEqual(result["status"], "Brak miejsca na dysku Doszło już: 100 zdjęć (odznaczone).")
+            self.assertEqual(result["status"], "Brak miejsca na dysku Doszło już: 100 zdjęć (odznaczone). Już były w AsOne: 2.")
             self.assertEqual((result["checked"], result["send"]), (1, "Wyślij do AsOne (1)"))
             self.assertEqual(result["tiles"][-1], "kubek-100.png")
             self.assertEqual(self.ext("return document.querySelector('.tile:last-child input').checked;", page="popup.html"), True)
