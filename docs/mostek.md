@@ -65,7 +65,8 @@ Wymaga `Origin: chrome-extension://…` albo `moz-extension://<uuid>` i `Content
 ```
 
 - Potrzebna nazwa albo co najmniej jeden obraz; obrazów najwyżej 100.
-- Format obrazu z sygnatury bajtów: JPEG, PNG, GIF, WebP, AVIF, TIFF, BMP. Inny – 400.
+- Format obrazu z sygnatury bajtów: JPEG, PNG, GIF, WebP, AVIF, TIFF, BMP. Inny – 400. AVIF jak w AsOne i dodatku
+  do Thunderbirda: marka `avif`/`avis` główna albo zgodna w pudełku `ftyp`.
 - Pliki: `<downloads_dir>/<nazwa produktu>/` (bez nazwy: `inbox/`). Nazwa katalogu i plików bez znaków
   niedozwolonych i elementów ścieżki, skracana z zachowaniem UTF-8; katalog musi leżeć w `downloads_dir`.
   Zapis atomowy, bez nadpisywania – przy powtórzonej nazwie `-2`, `-3`…

@@ -85,49 +85,67 @@ async function rememberSentParts(messageId, parts) {
   }
 }
 
+// Thunderbird podaje załącznik jako plik w pamięci, więc zdjęcia są czytane po kolei i od razu dokładane do
+// bieżącego zgłoszenia, które wychodzi, gdy następne zdjęcie już się w nim nie zmieści. W pamięci jest najwyżej jedno
+// zgłoszenie (ok. 90 MiB zdjęć), a nie wszystkie zdjęcia z wiadomości.
 async function sendImages(messageId, partNames, name) {
   const cleanName = String(name || "").replace(/\s+/g, " ").trim();
-  const images = [];
   let skipped = 0;
-  for (const partName of Array.isArray(partNames) ? partNames : []) {
-    // Załącznik, którego nie da się odczytać, jest pomijany jak plik, który nie jest zdjęciem.
-    let file = null;
-    let format = null;
-    try {
-      file = await messenger.messages.getAttachmentFile(messageId, partName);
-      const head = await file.slice(0, AsOneAttachments.HEADER_BYTES).arrayBuffer();
-      format = AsOneAttachments.imageFormat(new Uint8Array(head));
-    } catch {
-      format = null;
-    }
-    if (!format) {
-      skipped += 1;
-      continue;
-    }
-    const filename = AsOneAttachments.imageFilename(file.name, format, images.length + 1);
-    images.push({ partName, file, size: file.size, filename });
-  }
-  if (images.length === 0) {
-    return { ok: false, sent: 0, skipped, error: "Wśród wybranych załączników nie ma zdjęć, które AsOne otwiera." };
-  }
+  let accepted = 0;
   let sent = 0;
   const sentParts = [];
+  let batch = { images: [], parts: [], bytes: 0 };
+
+  async function sendBatch() {
+    const payload = { images: batch.images };
+    if (cleanName) {
+      payload.name = cleanName;
+    }
+    const { parts } = batch;
+    batch = { images: [], parts: [], bytes: 0 };
+    const res = await callBridge("/open", "POST", payload);
+    if (res.ok) {
+      sent += parts.length;
+      sentParts.push(...parts);
+      await rememberSentParts(messageId, parts);
+    }
+    return res;
+  }
+
   try {
-    for (const batch of AsOneAttachments.batches(images)) {
-      const payload = { images: [] };
-      if (cleanName) {
-        payload.name = cleanName;
+    for (const partName of Array.isArray(partNames) ? partNames : []) {
+      // Załącznik, którego nie da się odczytać, jest pomijany jak plik, który nie jest zdjęciem.
+      let file = null;
+      let format = null;
+      try {
+        file = await messenger.messages.getAttachmentFile(messageId, partName);
+        const head = await file.slice(0, AsOneAttachments.HEADER_BYTES).arrayBuffer();
+        format = AsOneAttachments.imageFormat(new Uint8Array(head));
+      } catch {
+        format = null;
       }
-      for (const image of batch) {
-        payload.images.push({ filename: image.filename, data_base64: await blobToBase64(image.file) });
+      if (!format) {
+        skipped += 1;
+        continue;
       }
-      const res = await callBridge("/open", "POST", payload);
-      if (!res.ok) {
-        return { ...res, sent, skipped, sentParts };
+      if (AsOneAttachments.startsNewBatch(batch.parts.length, batch.bytes, file.size)) {
+        const res = await sendBatch();
+        if (!res.ok) {
+          return { ...res, sent, skipped, sentParts };
+        }
       }
-      sent += batch.length;
-      sentParts.push(...batch.map((image) => image.partName));
-      await rememberSentParts(messageId, batch.map((image) => image.partName));
+      accepted += 1;
+      const filename = AsOneAttachments.imageFilename(file.name, format, accepted);
+      batch.images.push({ filename, data_base64: await blobToBase64(file) });
+      batch.parts.push(partName);
+      batch.bytes += file.size;
+    }
+    if (accepted === 0) {
+      return { ok: false, sent: 0, skipped, error: "Wśród wybranych załączników nie ma zdjęć, które AsOne otwiera." };
+    }
+    const res = await sendBatch();
+    if (!res.ok) {
+      return { ...res, sent, skipped, sentParts };
     }
   } catch (err) {
     return { ok: false, error: err.message, sent, skipped, sentParts };

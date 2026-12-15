@@ -305,5 +305,32 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
 
+class AvifTests(unittest.TestCase):
+    """AVIF rozpoznany tak jak w AsOne i w dodatku do Thunderbirda (tests/test_attachments.js)."""
+
+    @staticmethod
+    def ftyp(major: bytes, *compatible: bytes, size: int | None = None) -> bytes:
+        box_size = 16 + 4 * len(compatible) if size is None else size
+        return box_size.to_bytes(4, "big") + b"ftyp" + major + b"\0\0\0\0" + b"".join(compatible)
+
+    def test_marka_glowna_i_zgodna(self) -> None:
+        detect = asone_bridge.detect_image_extension
+        self.assertEqual(detect(self.ftyp(b"avif", b"mif1")), ".avif")
+        self.assertEqual(detect(self.ftyp(b"avis", b"msf1")), ".avif")
+        self.assertEqual(detect(self.ftyp(b"mif1", b"mif1", b"miaf", b"avif")), ".avif")
+        # Zgodna „avis” i „avif” dalej niż 32. bajt – dawniej odrzucane, choć dodatek je przyjmował.
+        self.assertEqual(detect(self.ftyp(b"mif1", b"mif1", b"avis")), ".avif")
+        self.assertEqual(detect(self.ftyp(b"mif1", *[b"miaf"] * 20, b"avif")), ".avif")
+
+    def test_bez_marki_avif(self) -> None:
+        detect = asone_bridge.detect_image_extension
+        self.assertIsNone(detect(self.ftyp(b"mif1", b"mif1", b"heic")), "HEIF bez AVIF")
+        self.assertIsNone(detect(self.ftyp(b"heic")), "HEIC")
+        # Marka poza pudełkiem ftyp (rozmiar 20) i „avif” w polu wersji (bajty 12–16) się nie liczą.
+        self.assertIsNone(detect(self.ftyp(b"mif1", b"heic", b"avif", size=20)))
+        self.assertIsNone(detect((16).to_bytes(4, "big") + b"ftypmif1avif"))
+        self.assertIsNone(detect(b"\0\0\0\x14ftypavi"), "za krótki")
+
+
 if __name__ == "__main__":
     unittest.main()

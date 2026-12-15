@@ -444,6 +444,22 @@ return result;
             WebDriverWait(self.driver, 10).until(
                 lambda _: self.ext(size, page="popup.html") == {"height": "", "stored": None}
             )
+
+            # Najmniejsze okienko: lista zdjęć się kurczy (i przewija), a przycisk wysyłki zostaje widoczny.
+            self.ext("await messenger.storage.local.set({ popupSize: { width: 360, height: 260 } });")
+            self.close_tab("popup.html")
+            self.open_tab("popup.html", background=True)
+            smallest = """
+const body = document.body.getBoundingClientRect();
+const send = document.getElementById("send").getBoundingClientRect();
+const images = document.getElementById("images").getBoundingClientRect();
+return { height: Math.round(body.height), sendVisible: send.bottom <= body.bottom + 0.5, images: images.height > 30 };
+"""
+            WebDriverWait(self.driver, 10).until(
+                lambda _: self.ext(size, page="popup.html")["height"] == "260px"
+                and self.ext(self.POPUP_STATE, page="popup.html")["tiles"]
+            )
+            self.assertEqual(self.ext(smallest, page="popup.html"), {"height": 260, "sendVisible": True, "images": True})
         finally:
             self.close_tab("popup.html")
             self.ext("await messenger.storage.local.remove('popupSize'); await messenger.tabs.remove(args[0]);", tab)
@@ -473,8 +489,45 @@ return result;
             self.assertEqual(result["tiles"][-1], "kubek-100.png")
             self.assertEqual(self.ext("return document.querySelector('.tile:last-child input').checked;", page="popup.html"), True)
 
-            # Okienko otwarte ponownie pamięta, co doszło.
-            result = reopen("Zdjęcia w wiadomości: 101. Już wysłane do AsOne: 100 zdjęć (odznaczone).")
+            # Okienko otwarte ponownie pamięta, co doszło. Zanim odznaczy (101 załączników czyta się kilka
+            # sekund), przycisk jest zablokowany także po zmianie zaznaczenia. Odczytu załączników w Thunderbirdzie
+            # nie da się z testu wstrzymać: sonda, która trafi już po wczytaniu, próbuje z nowym okienkiem.
+            probe = """
+const images = document.getElementById("images");
+const first = () => images.querySelector(".tile input");
+if (!first()) {
+  await new Promise((resolve) => {
+    new MutationObserver((_, observer) => {
+      if (first()) {
+        observer.disconnect();
+        resolve();
+      }
+    }).observe(images, { childList: true });
+  });
+}
+if (document.getElementById("status").textContent !== "Wczytuję załączniki…") {
+  return "za późno";
+}
+const box = first();
+const toggle = () => {
+  box.checked = !box.checked;
+  box.dispatchEvent(new Event("change"));
+};
+toggle();
+const disabled = document.getElementById("send").disabled;
+toggle();
+return disabled;
+"""
+            for _ in range(5):
+                self.close_tab("popup.html")
+                self.open_tab("popup.html", background=True)
+                while_loading = self.ext(probe, page="popup.html")
+                if while_loading != "za późno":
+                    break
+            self.assertIs(while_loading, True)
+            expected = "Zdjęcia w wiadomości: 101. Już wysłane do AsOne: 100 zdjęć (odznaczone)."
+            WebDriverWait(self.driver, 20).until(lambda _: self.ext(state, page="popup.html")["status"] == expected)
+            result = self.ext(state, page="popup.html")
             self.assertEqual(result["checked"], 1)
             self.assertEqual(self.ext("return document.querySelector('.tile:last-child input').checked;", page="popup.html"), True)
 
@@ -489,6 +542,7 @@ return result;
         sent = [e for e in Receiver.log if e["method"] == "POST" and e["path"] == "/open"]
         self.assertEqual([len(e["body"]["images"]) for e in sent], [100, 1, 1])
         self.assertEqual(sent[-1]["body"]["images"][0]["filename"], "kubek-100.png")
+
     def test_okienko_otwarte_w_trakcie_wysylki(self):
         """Okienko zamknięte w trakcie wysyłki i otwarte ponownie: czeka na koniec, potem odznacza to, co doszło.
         Druga wysyłka z tej samej wiadomości nie rusza, dopóki trwa pierwsza."""
