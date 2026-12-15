@@ -41,8 +41,10 @@ dodatku.
   karty (`messageDisplay.getDisplayedMessages`), miniatury zdjęć z załączników (TIFF bez miniatury – Thunderbird go
   nie wyświetla), nazwa z tematu do poprawienia i wysyłka zaznaczonych przez tło. Okienko zamyka się, gdy AsOne
   wysuwa się na wierzch – wysyłkę kończy tło.
-  - Zdjęcia, które już doszły do AsOne z tej wiadomości, są odznaczone: po błędzie (`sentParts` z odpowiedzi)
-    i po ponownym otwarciu (wpis tła w `storage.session`); „Wszystkie” pozwala wysłać je jeszcze raz. Do końca
+  - Zdjęcia, które już doszły do AsOne z tej wiadomości, mają ptaszek ✓ (po każdej wysyłce i po ponownym
+    otwarciu) i są odznaczone: po błędzie (`sentParts` z odpowiedzi) i po ponownym otwarciu (wpis tła
+    w `storage.session`); „Wszystkie” pozwala wysłać je jeszcze raz. Komunikat po wysyłce podaje też, ile zdjęć
+    AsOne już miał w folderze produktu (suma pól `duplicates` odpowiedzi). Do końca
     wczytywania przycisk jest zablokowany, także po zmianie zaznaczenia; otwarte w trakcie wysyłki czeka na jej
     koniec.
   - Nazwy plików skrócone w środku do 15 znaków (`shortName`: „zaslo…50-3.webp”), pełne w podpowiedzi; zdjęcie

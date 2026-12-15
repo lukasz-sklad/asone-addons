@@ -107,6 +107,8 @@ class Receiver(BaseHTTPRequestHandler):
     """Odbiornik AsOne: zapisuje zgłoszenia, na `/pair` od razu się zgadza."""
 
     log: list[dict] = []
+    # Ile zdjęć ze zgłoszenia „AsOne już ma” (pole `duplicates` odpowiedzi; 0 – bez pola, jak starszy AsOne).
+    duplicates = 0
     # Ile zgłoszeń `/open` przyjąć, zanim kolejne dostanie błąd (None – wszystkie).
     open_limit: int | None = None
     # Zatrzymuje odpowiedzi na `/open` do zwolnienia – wysyłka trwa, a test w tym czasie otwiera okienko ponownie.
@@ -153,7 +155,10 @@ class Receiver(BaseHTTPRequestHandler):
         elif self.open_limit is not None and sum(e["method"] == "POST" and e["path"] == "/open" for e in self.log) > self.open_limit:
             self.reply(507, {"ok": False, "error": "Brak miejsca na dysku"})
         else:
-            self.reply(200, {"ok": True, "count": len(body.get("images", []))})
+            reply = {"ok": True, "count": len(body.get("images", []))}
+            if self.duplicates:
+                reply["duplicates"] = self.duplicates
+            self.reply(200, reply)
 
 
 # Kod testu w karcie dodatku: piaskownica z uprawnieniami strony (obiekty z kodu Thunderbirda nie mogą trafiać do
@@ -276,6 +281,7 @@ if (info) tabmail.closeTab(info);
         Receiver.log.clear()
         Receiver.open_limit = None
         Receiver.open_gate = None
+        Receiver.duplicates = 0
 
     def test_manifest_bez_ostrzezen(self):
         with self.driver.context(self.driver.CONTEXT_CHROME):
@@ -388,11 +394,23 @@ document.getElementById("send").click();
             )
             WebDriverWait(self.driver, 10).until(lambda _: "Wysłano" in self.ext(state, page="popup.html")["status"])
             self.assertEqual(self.ext(state, page="popup.html")["status"], "Wysłano do AsOne: 1 zdjęcie.")
+            # Ptaszek tylko przy zdjęciu, które doszło.
+            marked = "return [...document.querySelectorAll('.tile.sent')].map((t) => t.title);"
+            self.assertEqual(self.ext(marked, page="popup.html"), ["kubek-przod.png"])
+
+            # To samo zdjęcie jeszcze raz: AsOne już je ma.
+            Receiver.duplicates = 1
+            self.ext("document.getElementById('status').textContent = ''; document.getElementById('send').click();",
+                     page="popup.html")
+            WebDriverWait(self.driver, 10).until(lambda _: "Wysłano" in self.ext(state, page="popup.html")["status"])
+            self.assertEqual(self.ext(state, page="popup.html")["status"],
+                             "Wysłano do AsOne: 1 zdjęcie. Już były w AsOne: 1.")
+            self.assertEqual(self.ext(marked, page="popup.html"), ["kubek-przod.png"])
         finally:
             self.close_tab("popup.html")
             self.ext("await messenger.tabs.remove(args[0]);", tab)
         sent = [e for e in Receiver.log if e["method"] == "POST" and e["path"] == "/open"]
-        self.assertEqual(len(sent), 1)
+        self.assertEqual(len(sent), 2)
         self.assertEqual(sent[0]["body"]["name"], "Kubek biały 300 ml")
         self.assertEqual([(i["filename"], base64.b64decode(i["data_base64"])) for i in sent[0]["body"]["images"]],
                          [("kubek-przod.png", PNG)])
@@ -534,6 +552,9 @@ return document.getElementById("send").disabled;
             result = self.ext(state, page="popup.html")
             self.assertEqual(result["checked"], 1)
             self.assertEqual(self.ext("return document.querySelector('.tile:last-child input').checked;", page="popup.html"), True)
+            # Ptaszki przy zdjęciach, które doszły, także po ponownym otwarciu okienka.
+            marks = "return [document.querySelectorAll('.tile.sent').length, !!document.querySelector('.tile:last-child.sent')];"
+            self.assertEqual(self.ext(marks, page="popup.html"), [100, False])
 
             # Ponowienie wysyła tylko brakujące; potem odznaczone są wszystkie – doszły.
             Receiver.open_limit = None

@@ -118,6 +118,24 @@ input[type="text"] {
   left: 6px;
 }
 
+/* Ptaszek: zdjęcie z tej wiadomości już doszło do AsOne (pole wyboru jest w lewym rogu). */
+.sent-mark {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #1f8f4c;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  pointer-events: none;
+}
+
 .thumb {
   display: flex;
   align-items: center;

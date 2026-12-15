@@ -13,6 +13,7 @@
 | Dodatek w Firefoksie: manifest, „Połącz z AsOne”, pytanie o zgodę, galerie, wysyłka, okienko bez paska przewijania strony i ze stopką w niskim okienku, adres AsOne tylko na tym komputerze | `tools/firefox/uruchom.sh` | Podman |
 | Załączniki w Thunderbirdzie: wybór, format po bajtach, nazwa z tematu, podział na zgłoszenia | `node --test tests/test_attachments.js` | Node 22+ |
 | Wywołanie AsOne: adres tylko na tym komputerze, limit czasu (także na odczyt odpowiedzi), błędy połączenia i tokenu | `node --test tests/test_bridge_client.js` | Node 22+ |
+| Ptaszki przy zdjęciach już wysłanych z karty: zapamiętane adresy dla jednej strony, bez powtórzeń, limit | `node --test tests/test_sent.js` | Node 22+ |
 | Dodatek w Thunderbirdzie: manifest, „Połącz z AsOne”, okienko, wysyłka załączników | `tools/thunderbird/uruchom.sh` | Podman |
 | Okienko obu dodatków w prawdziwym panelu Firefoksa i Thunderbirda (skala 1 i 2): rozmiar, bez skakania, stopka na wierzchu, dopasowanie do niższego panelu, Thunderbird w powiększeniu 200% | `tools/okienko/uruchom.sh` | Podman |
 | Pliki wspólne obu dodatków identyczne | `tools/wspolne.sh` | bash |

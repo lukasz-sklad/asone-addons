@@ -26,7 +26,14 @@ Ten sam katalog działa w Chrome i przeglądarkach na Chromium (Brave, Edge, Ope
 4. Bez galerii: wszystkie obrazy strony. Obrazy mniejsze niż 150 px są ukryte (pole „Pokaż małe”), chyba że
    w grupie jest wariant o nieznanych wymiarach (`hasUnmeasured`) – np. pełny obraz z `data-zoom-image`.
 5. „Otwórz zaznaczone w AsOne”: prośba o dostęp do obcych domen (jeśli trzeba), potem komunikat `sendToAsOne`
-   do workera z adresami i wariantami wybranych zdjęć.
+   do workera z adresami i wariantami wybranych zdjęć. Komunikat po wysyłce podaje też, ile zdjęć AsOne już miał
+   w folderze produktu (pole `duplicates` odpowiedzi – takich AsOne nie zapisuje drugi raz).
+   - Ptaszek ✓: zdjęcie już wysłane z tej strony karty (`getSentUrls`). Worker zapamiętuje adresy kafelków, które
+     doszły – z okienka i z menu obrazu – w `storage.session` (`sentUrls:<karta>`; `sent.js`) do zamknięcia karty,
+     osobno dla każdej strony (adres bez `#`; najwyżej 20 stron i 500 adresów na kartę). Wysyłka ze strony, z której
+     karta już przeszła dalej, nie zabiera więc ptaszków bieżącej. Kafelek porównuje klucz zdjęcia
+     (`canonicalImageKey`) wszystkich swoich wariantów – menu obrazu podaje adres z elementu strony, a kafelek może
+     mieć inny wariant. Takie zdjęcia nie są zaznaczane przy otwarciu okienka; „Wszystkie” zaznacza także je.
 6. Rozmiar: uchwyt w prawym dolnym rogu rozciąga okienko (420 × 360 do 800 × 600 px), rozmiar jest w
    `storage.local` (`popupSize`), dwuklik przywraca domyślny. Strona okienka się nie przewija (`overflow: hidden`),
    tylko galeria – pasek przewijania całej strony zasłaniałby uchwyt. Okienko dopasowuje do strony przeglądarka,
@@ -130,14 +137,15 @@ for n in 48 128; do rsvg-convert -w $n -h $n "$SVG" -o chrome-asone/icons/icon$n
 | `type` | Dane | Odpowiedź |
 |---|---|---|
 | `getTabName` | `tabId`, `tabUrl` | `{ name }` |
-| `sendToAsOne` | `name`, `tabId`, `tabUrl`, `items: [{ url, variants }]` | odpowiedź mostka, `upgradedCount` (ile zdjęć wysłano w większej wersji), `failedCount` i `failedUrls` (pominięte) |
+| `getSentUrls` | `tabId`, `tabUrl` | `{ urls }` – adresy zdjęć już wysłanych z tej strony karty; tylko dla stron dodatku (skrypt w stronie dostaje pustą listę) |
+| `sendToAsOne` | `name`, `tabId`, `tabUrl`, `items: [{ url, variants }]` | odpowiedź mostka (z AsOne także `duplicates` – ile zdjęć już było w folderze produktu), `upgradedCount` (ile zdjęć wysłano w większej wersji), `failedCount` i `failedUrls` (pominięte) |
 | `testBridge` | `bridgeUrl`, `token` | odpowiedź `GET /health` (AsOne albo mostek) |
 
 ## Firefox
 
 - **Manifest:** `background` ma `service_worker` (Chrome) i `scripts` (Firefox, który w Manifest V3 nie ma service
   workera). Każda przeglądarka bierze swój klucz, a drugi pomija bez ostrzeżenia. W Firefoksie
-  `bridge_client.js`, `image_variants.js` i `permissions.js` ładują się z `scripts`, a w Chrome przez
+  `bridge_client.js`, `image_variants.js`, `permissions.js` i `sent.js` ładują się z `scripts`, a w Chrome przez
   `importScripts` – `background.js` woła je tylko tam, gdzie istnieje.
 - **`browser_specific_settings.gecko`:** stały identyfikator `open@asone.lmk.one` (wymagany do podpisu
   i publikacji – po publikacji nie da się go zmienić; Firefox przyjmuje tylko zapis z `@` albo GUID w klamrach)

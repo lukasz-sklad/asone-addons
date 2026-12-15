@@ -40,6 +40,7 @@ Adres w części **Zaawansowane** musi wskazywać ten komputer (`http://127.0.0.
 
 - **Zdjęcia produktu:** na stronie produktu kliknij ikonę dodatku. Zdjęcia produktu są już zaznaczone –
   popraw wybór, jeśli trzeba, i kliknij **Otwórz zaznaczone w AsOne**. Pozostałe obrazy strony są niżej, zwinięte.
+  Zdjęcia, które już wysłałeś z tej strony, mają ptaszek ✓ i nie są zaznaczone (do zamknięcia karty).
 - **Nazwa produktu:** zaznacz nazwę na stronie, kliknij prawym przyciskiem i wybierz
   **Wyślij do AsOne: "…"**.
 - **Jedno zdjęcie:** kliknij zdjęcie prawym przyciskiem i wybierz **Otwórz obraz w AsOne**.
@@ -59,8 +60,8 @@ Potrzebny Thunderbird 140 lub nowszy i AsOne nowszy niż 0.1.37.
 
 - **Zdjęcia z wiadomości:** w otwartej wiadomości kliknij przycisk **Otwórz w AsOne**. Zdjęcia z załączników (także
   wklejone w treść) są zaznaczone, a nazwa pochodzi z tematu, bez „Re:” i „Fwd:”. Popraw wybór albo nazwę
-  i kliknij **Wyślij do AsOne**. Zdjęcia, które już wysłałeś z tej wiadomości, są odznaczone (do zamknięcia
-  Thunderbirda). Okienko powiększysz, przeciągając prawy dolny róg; dwuklik w róg rozciąga je na pełną wysokość,
+  i kliknij **Wyślij do AsOne**. Zdjęcia, które już wysłałeś z tej wiadomości, mają ptaszek ✓ i są odznaczone
+  (do zamknięcia Thunderbirda). Okienko powiększysz, przeciągając prawy dolny róg; dwuklik w róg rozciąga je na pełną wysokość,
   kolejny przywraca poprzedni rozmiar.
 - **Wybrane załączniki:** kliknij załącznik (albo pasek wszystkich załączników) prawym przyciskiem i wybierz
   **Otwórz w AsOne**.

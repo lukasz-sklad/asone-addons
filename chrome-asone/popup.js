@@ -19,6 +19,15 @@ let galleryImages = [];
 let otherImages = [];
 let othersOpen = false;
 const selectedUrls = new Set();
+// Zdjęcia już wysłane do AsOne z tej strony (zapamiętane w tle do zamknięcia karty): ptaszek na kafelku, domyślnie
+// niezaznaczone. „Wszystkie” zaznacza także je. Porównanie po kluczu zdjęcia (`canonicalImageKey`) dla wszystkich
+// wariantów kafelka – z menu obrazu przychodzi adres z elementu strony, a kafelek może mieć inny wariant.
+const sentKeys = new Set();
+const imageKey = (url) => globalThis.AsOneImageVariants?.canonicalImageKey(url) ?? url;
+
+function isSent(item) {
+  return [item.url, ...(Array.isArray(item.variants) ? item.variants : [])].some((url) => sentKeys.has(imageKey(url)));
+}
 const MAX_IMAGES = 100;
 
 function setStatus(text, kind = "") {
@@ -118,6 +127,16 @@ function renderCard(item) {
   thumb.src = item.url;
   thumb.loading = "lazy";
   thumb.alt = "";
+  card.appendChild(thumb);
+  if (isSent(item)) {
+    card.classList.add("sent");
+    const mark = document.createElement("span");
+    mark.className = "sent-mark";
+    mark.textContent = "✓";
+    mark.title = "Już wysłane do AsOne";
+    mark.setAttribute("aria-label", "Już wysłane do AsOne");
+    card.appendChild(mark);
+  }
 
   const meta = document.createElement("div");
   meta.className = "card-meta";
@@ -146,7 +165,6 @@ function renderCard(item) {
 
   meta.appendChild(dims);
   meta.appendChild(chk);
-  card.appendChild(thumb);
   card.appendChild(meta);
   return card;
 }
@@ -165,6 +183,12 @@ async function init() {
     tabId: currentTabId,
     tabUrl: currentTabUrl,
   });
+  const sent = await chrome.runtime
+    .sendMessage({ type: "getSentUrls", tabId: currentTabId, tabUrl: currentTabUrl })
+    .catch(() => null);
+  for (const url of Array.isArray(sent?.urls) ? sent.urls : []) {
+    sentKeys.add(imageKey(url));
+  }
   try {
     const results = await chrome.scripting.executeScript({
       target: { tabId: currentTabId },
@@ -196,18 +220,27 @@ async function init() {
             if (url !== match.url && !match.variants.includes(url)) match.variants.push(url);
           }
         }
-        for (const img of galleryImages.slice(0, MAX_IMAGES)) {
-          selectedUrls.add(img.url);
+        for (const img of galleryImages) {
+          if (selectedUrls.size >= MAX_IMAGES) {
+            break;
+          }
+          if (!isSent(img)) {
+            selectedUrls.add(img.url);
+          }
         }
       } else {
         for (const img of allImages) {
           if (selectedUrls.size >= MAX_IMAGES) {
             break;
           }
-          if (Math.max(img.width, img.height) >= MIN_DEFAULT_SIDE) {
+          if (Math.max(img.width, img.height) >= MIN_DEFAULT_SIDE && !isSent(img)) {
             selectedUrls.add(img.url);
           }
         }
+      }
+      const sentShown = visibleImages().filter(isSent).length;
+      if (sentShown > 0) {
+        setStatus(`✓ Już wysłane do AsOne z tej strony: ${sentShown} (odznaczone).`);
       }
     }
   } catch (err) {
@@ -316,22 +349,29 @@ sendSelectedBtn.addEventListener("click", async () => {
     // Mostek potwierdza zapis plików i uruchomienie AsOne, nie zakończony import w edytorze.
     // Przy wysyłce częściowej odznaczamy zdjęcia z tej wysyłki, które doszły – ponowienie nie wyśle ich
     // drugi raz. Reszta zaznaczenia (także zmiany zrobione w trakcie wysyłki) zostaje bez zmian.
+    // Zdjęcia, które doszły, dostają ptaszek.
     const failedUrls = Array.isArray(res.failedUrls) ? res.failedUrls : [];
-    if (failedUrls.length > 0) {
-      const failed = new Set(failedUrls);
-      for (const item of selectedItems) {
-        if (!failed.has(item.url)) {
+    const failed = new Set(failedUrls);
+    for (const item of selectedItems) {
+      if (!failed.has(item.url)) {
+        sentKeys.add(imageKey(item.url));
+        if (failedUrls.length > 0) {
           selectedUrls.delete(item.url);
         }
       }
-      renderGallery();
     }
+    renderGallery();
     const allStillSelected = failedUrls.every((url) => selectedUrls.has(url));
     const skipped =
       failedUrls.length > 0
         ? `; nie udało się pobrać: ${failedUrls.length}${allStillSelected ? " (zostały zaznaczone)" : ""}`
         : "";
-    setStatus(`Wysłano do AsOne: ${res.count} zdj.${suffix}${skipped}`, failedUrls.length > 0 ? "err" : "ok");
+    // AsOne nie zapisuje drugi raz zdjęcia, które już ma w folderze produktu (`duplicates`, od wersji z tym polem).
+    const duplicates = Number(res.duplicates) > 0 ? `; już były w AsOne: ${res.duplicates}` : "";
+    setStatus(
+      `Wysłano do AsOne: ${res.count} zdj.${suffix}${duplicates}${skipped}`,
+      failedUrls.length > 0 ? "err" : "ok"
+    );
   } else {
     setStatus(res?.error || "Nie udało się wysłać obrazów.", "err");
     if (res?.missingToken) {
