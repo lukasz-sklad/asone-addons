@@ -2,8 +2,9 @@
 myszą (xdotool).
 
 Testy w tests/firefox i tests/thunderbird otwierają okienko w karcie, a tam nie widać, jak Firefox i Thunderbird
-dopasowują panel do strony. Tutaj okienko otwiera się naprawdę. Kopia dodatku ma dopisany pomiar (pomiar.js): przez
-4 s co 100 ms zapisuje rozmiar okienka i strony i wysyła go do testu. Okienko musi:
+dopasowują panel do strony. Tutaj okienko otwiera się naprawdę. Kopia dodatku ma dopisany pomiar (pomiar.js): na
+sygnał testu (od razu albo po powiększeniu otwartego okienka) przez 4 s co 100 ms zapisuje rozmiar okienka i strony
+i wysyła go do testu. Okienko musi:
 - mieć zwykły rozmiar, a nie pasek szeroki na 16 px,
 - po chwili stać w miejscu, bez skakania rozmiaru,
 - mieścić się w panelu: bez pasków przewijania całej strony, ze stopką na wierzchu – także w powiększeniu, gdy panel
@@ -24,6 +25,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import zlib
@@ -96,12 +98,25 @@ def photo_png(width: int, height: int, seed: int) -> bytes:
 
 
 class Measure(BaseHTTPRequestHandler):
-    """Udawany AsOne: przyjmuje pomiary okienka i sygnały z tła dodatku."""
+    """Udawany AsOne: przyjmuje pomiary okienka i sygnały z tła dodatku, a na `GET /start` mówi okienku, czy już
+    mierzyć."""
 
     log: list[dict] = []
+    start = threading.Event()
 
     def log_message(self, *args) -> None:
         return
+
+    def do_GET(self) -> None:
+        body = json.dumps({"start": self.start.is_set()}).encode()
+        self.send_response(200)
+        origin = self.headers.get("Origin")
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self) -> None:
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
@@ -146,6 +161,8 @@ class PopupChecks:
         """Kliknięcie ikony dodatku i pomiar z okienka; `zoom` – powiększenie samego okienka, gdy panel jest już
         otwarty."""
         x, y = self.icon_position()
+        if not zoom:
+            Measure.start.set()
         click(x, y)
         try:
             deadline = time.monotonic() + MEASURE_TIMEOUT
@@ -161,6 +178,7 @@ class PopupChecks:
                         zoom,
                     )
                 self.assertAlmostEqual(applied, zoom, places=2, msg="powiększenie okienka")
+                Measure.start.set()
             while not any(e["path"] == "/pomiar" for e in Measure.log):
                 if time.monotonic() > deadline:
                     self.fail("Brak pomiaru z otwartego okienka")
@@ -175,6 +193,7 @@ class PopupChecks:
                         break
                     time.sleep(0.05)
             Measure.log.clear()
+            Measure.start.clear()
             time.sleep(0.5)
 
     def set_popup_size(self, size: dict | None) -> None:
@@ -233,7 +252,10 @@ return [Math.round(r.width), Math.round(r.height)];
         self.assertEqual(last["scrollbars"], [0, 0], f"paski przewijania całej strony\n{trace}")
         self.assertLessEqual(last["bodyWidth"], last["width"] + 1, f"strona szersza niż okienko\n{trace}")
         self.assertLessEqual(last["bodyHeight"], last["height"] + 1, f"strona wyższa niż okienko\n{trace}")
+        self.assertGreater(last["footerHeight"], 0, f"brak stopki\n{trace}")
+        self.assertGreaterEqual(last["footerTop"], 0, f"stopka poza okienkiem\n{trace}")
         self.assertLessEqual(last["footerBottom"], last["height"] + 1, f"stopka poza okienkiem\n{trace}")
+        self.assertLessEqual(last["footerButtonsRight"], last["width"] + 1, f"przyciski stopki poza okienkiem\n{trace}")
         return last
 
     def assert_fitted(self, last: dict, *sides: str) -> None:
@@ -405,6 +427,13 @@ return [Math.round((about.mozInnerScreenX + r.left + Math.min(20, r.width / 2)) 
 
     def icon_position(self) -> tuple[int, int]:
         return self.icon_position_of(self.driver)
+
+    def test_okienko_w_powiekszeniu_200(self):
+        """Powiększenie otwartego okienka do 200%: strona (420×360) potrzebuje 840×720 px ekranu, więcej niż panel
+        (najwyżej 800×600). Thunderbird zostawia wtedy panel w dotychczasowym rozmiarze, więc strona ma tylko
+        210×180 px: nazwa i lista się przewijają, a stopka z przyciskiem wysyłki zostaje cała w okienku."""
+        last = self.check_popup(self.open_popup(zoom=2.0), "powiększenie 200%", zoom=2.0)
+        self.assert_fitted(last, "height", "width")
 
 
 class ThunderbirdPopupScale2(ThunderbirdPopup):
