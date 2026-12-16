@@ -56,6 +56,30 @@ Dodatkowe pliki wymagane przy zgłoszeniu:
 ### 3. Chrome Web Store (Chrome, Brave, Edge, Vivaldi, Opera, Chromium) — `asone-chromium-0.1.0.zip`
 - **Jedno rozszerzenie w Chrome Web Store** działa bezpośrednio w Chrome, Brave, Edge (z opcją dodatków ze sklepu Chrome), Vivaldi, Operze i Chromium.
 - **Single purpose:** wysyłanie wybranych zdjęć produktów i nazwy ze strony internetowej do lokalnego edytora zdjęć AsOne działającego na komputerze użytkownika.
+- **Uzasadnienia uprawnień** (zakładka *Privacy practices*, osobne pole na każde uprawnienie):
+
+| Uprawnienie | Tekst do formularza |
+|---|---|
+| `contextMenus` | Adds two context menu items: one opens the clicked image in AsOne, the other sends the selected text as the product name. |
+| `activeTab` | Reads image addresses and the product title from the current tab, only after the user clicks the toolbar icon or a context menu item. |
+| `scripting` | Runs the bundled gallery detection script in the current tab and downloads the selected images with the page's own session. |
+| `storage` | Stores the local AsOne address, the pairing token and the popup size. Until the tab is closed, it also keeps the product name and the list of images already sent. |
+| Host permissions | `http://127.0.0.1:47321/*` is the AsOne desktop app on the same computer. Access to other sites is optional and requested only when the user sends images hosted on a different domain than the page. |
+
+- **Remote code:** *No, I am not using remote code* — cały kod jest w paczce.
+- **Data usage:** zaznacz *Website content* (wybrane obrazy i nazwa produktu trafiają do AsOne na tym samym komputerze).
+- **Opis na stronie sklepu:**
+
+> Wybierz zdjęcia produktu na stronie i jednym kliknięciem otwórz je w AsOne – darmowym programie open source do obróbki zdjęć produktowych.
+>
+> • Kliknij ikonę dodatku: zdjęcia produktu są już zaznaczone, a nazwa wpisana.
+> • Dodatek sprawdza większe wersje każdego zdjęcia i wysyła największą, jaką znajdzie.
+> • Pojedyncze zdjęcie albo zaznaczoną nazwę wyślesz prawym przyciskiem myszy.
+> • Zdjęcia trafiają tylko do programu AsOne na Twoim komputerze. Bez konta, reklam i statystyk.
+>
+> Potrzebny jest program AsOne (https://asone.lmk.one/) z włączonym odbiorem zdjęć: Preferencje › Dodatki przeglądarki.
+
+- **Grafiki:** ikona 128×128 (`chrome-asone/icons/icon128.png`) i co najmniej jeden zrzut ekranu 1280×800.
 - **Krótka notatka dla recenzenta (Notes for Reviewers):**
 
 > This extension works only as a local companion for the free, open-source desktop product photo editor AsOne (https://asone.lmk.one/).
