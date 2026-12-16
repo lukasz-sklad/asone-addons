@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Adresy obrazków z przecinkami w ścieżce (rozmiar i kadr jako lista: c_fill,w_690,h_690). W srcset adres kończy
+     odstęp, nie przecinek – ucięty na pierwszym przecinku jest dla wszystkich zdjęć taki sam i skleja je w jedno.
+     Ostatni slajd ma kilka rozmiarów, także bez odstępu po przecinku między nimi.
+     galeria: 4
+     pierwsze: /odkurzacz_galeria_01.jpg
+     ostatnie: /odkurzacz_galeria_04.jpg
+     bez: /polecane/
+     warianty: c_fill,w_1380,h_1380,q_auto/v1/produkty/odkurzacz_galeria_04.jpg
+     osobno: galeria_01, galeria_02, galeria_03, galeria_04
+     rozmiary: {"w_690,h_690": [690, 690], "w_1380,h_1380": [1380, 1380], "w_100,h_100": [100, 100]} -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Odkurzacz bezprzewodowy</title>
+<meta property="og:image" content="https://sklep.test/image/upload/q_auto/v1/produkty/odkurzacz_galeria_01.jpg">
+<style>
+  .produkt { display: flex; gap: 30px; padding: 20px; }
+  .galeria { display: flex; gap: 10px; width: 700px; }
+  .miniatury { display: flex; flex-direction: column; gap: 8px; }
+  .miniatury img { width: 78px; height: 78px; }
+  .slajdy { display: flex; overflow: hidden; width: 600px; }
+  .slajd img { width: 600px; height: 600px; }
+  .polecane img { width: 200px; height: 200px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="produkt">
+    <div class="galeria">
+      <div class="miniatury">
+        <button><img src="https://sklep.test/image/upload/c_fill,w_100,h_100,q_auto/v1/produkty/odkurzacz_galeria_01.jpg" alt=""></button>
+        <button><img src="https://sklep.test/image/upload/c_fill,w_100,h_100,q_auto/v1/produkty/odkurzacz_galeria_02.jpg" alt=""></button>
+        <button><img src="https://sklep.test/image/upload/c_fill,w_100,h_100,q_auto/v1/produkty/odkurzacz_galeria_03.jpg" alt=""></button>
+        <button><img src="https://sklep.test/image/upload/c_fill,w_100,h_100,q_auto/v1/produkty/odkurzacz_galeria_04.jpg" alt=""></button>
+      </div>
+      <div class="slajdy">
+        <div class="slajd"><picture>
+          <source media="(min-width: 1200px)" srcset="https://sklep.test/image/upload/c_fill,w_690,h_690,q_auto/v1/produkty/odkurzacz_galeria_01.jpg">
+          <img src="https://sklep.test/image/upload/c_fill,w_690,h_690,q_auto/v1/produkty/odkurzacz_galeria_01.jpg" alt="">
+        </picture></div>
+        <div class="slajd"><picture>
+          <source media="(min-width: 1200px)" srcset="https://sklep.test/image/upload/c_fill,w_690,h_690,q_auto/v1/produkty/odkurzacz_galeria_02.jpg">
+          <img src="https://sklep.test/image/upload/c_fill,w_690,h_690,q_auto/v1/produkty/odkurzacz_galeria_02.jpg" alt="">
+        </picture></div>
+        <div class="slajd"><img srcset="https://sklep.test/image/upload/c_fill,w_690,h_690,q_auto/v1/produkty/odkurzacz_galeria_03.jpg, " src="https://sklep.test/image/upload/c_fill,w_690,h_690,q_auto/v1/produkty/odkurzacz_galeria_03.jpg" alt=""></div>
+        <div class="slajd"><img srcset="https://sklep.test/image/upload/c_fill,w_690,h_690,q_auto/v1/produkty/odkurzacz_galeria_04.jpg 1x,https://sklep.test/image/upload/c_fill,w_1380,h_1380,q_auto/v1/produkty/odkurzacz_galeria_04.jpg 2x" src="https://sklep.test/image/upload/c_fill,w_690,h_690,q_auto/v1/produkty/odkurzacz_galeria_04.jpg" alt=""></div>
+      </div>
+    </div>
+    <div class="opis">
+      <h1>Odkurzacz bezprzewodowy</h1>
+      <button class="add-to-cart">Do koszyka</button>
+    </div>
+  </div>
+  <section class="polecane">
+    <a href="/inny"><img src="https://sklep.test/image/upload/c_fill,w_690,h_690,q_auto/v1/polecane/szczotka.jpg" alt=""></a>
+  </section>
+</main>
+</body>
+</html>

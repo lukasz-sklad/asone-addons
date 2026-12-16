@@ -41,7 +41,8 @@ w liście podobnych elementów (zdjęcia jedno pod drugim).
 
 ### 3. Ujęcia (`collectGroups`)
 
-- Z każdego `img`: `currentSrc`, `src`, najlepszy z `srcset`, adresy obrazów z atrybutów (`data-zoom-image`,
+- Z każdego `img`: `currentSrc`, `src`, najlepszy z `srcset` (adres kończy odstęp, nie przecinek – ten bywa częścią
+  adresu, np. `…/c_fill,w_690,h_690/…`), adresy obrazów z atrybutów (`data-zoom-image`,
   `data-src`, `data-lazy`, `href`…; lista `IMAGE_ATTR`, wartość musi wyglądać jak adres pliku obrazu),
   `picture > source` i atrybuty do 3 poziomów przodków (dopóki przodek nie obejmuje innych obrazków).
 - Z elementów bez `img`, które mają adres obrazu w atrybucie albo w `background-image`.
