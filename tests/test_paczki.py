@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import errno
 import json
 import os
 import pathlib
@@ -100,7 +101,7 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(names2, expected)
 
             head_oid = spakuj._resolve_head_commit(REPO)
-            self.assertEqual(paths1[0].parent.parent, out1)
+            self.assertEqual(paths1[0].parent.parent, out1.resolve())
             self.assertTrue(paths1[0].parent.name.startswith(f"wydanie-{head_oid[:12]}-"))
 
             for p1, p2 in zip(paths1, paths2, strict=True):
@@ -197,6 +198,51 @@ class PackageTests(unittest.TestCase):
             for p in first + second:
                 self.assertTrue(p.is_file())
 
+            # Błąd sprzątania katalogu roboczego nie zostawia katalogu wydanie-* i zgłasza ścieżkę roboczą.
+            out_fail_clean = pathlib.Path(tmp) / "fail-clean"
+            calls_clean = 0
+
+            def fail_second_write(*args, **kwargs):
+                nonlocal calls_clean
+                calls_clean += 1
+                if calls_clean == 2:
+                    raise OSError("błąd zapisu")
+                return orig_write(*args, **kwargs)
+
+            with (
+                mock.patch.object(spakuj, "write_deterministic_zip", side_effect=fail_second_write),
+                mock.patch.object(spakuj.shutil, "rmtree", side_effect=OSError("odmowa usunięcia")),
+            ):
+                with self.assertRaises(OSError) as ctx:
+                    spakuj.package_all(REPO, out_fail_clean)
+
+            leftovers = [p.name for p in out_fail_clean.iterdir()]
+            self.assertEqual(len(leftovers), 1)
+            self.assertTrue(leftovers[0].startswith(".robocze-"))
+            self.assertFalse(any(name.startswith("wydanie-") for name in leftovers))
+            if hasattr(ctx.exception, "__notes__"):
+                self.assertIn("Nie udało się usunąć katalogu roboczego", "\n".join(ctx.exception.__notes__))
+
+            # Walidacja wersji Chromium odrzuca nieprawidłowe formaty przed utworzeniem katalogu roboczego.
+            self.assertEqual(spakuj.validate_chromium_version("0.1.0"), "0.1.0")
+            self.assertEqual(spakuj.validate_chromium_version("1.2.3.4"), "1.2.3.4")
+            for bad_ver in ("0.1.0-beta1", "01.1.0", "1.2.3.4.5", "0.70000.0"):
+                with self.assertRaises(ValueError):
+                    spakuj.validate_chromium_version(bad_ver)
+
+            bad_ver_repo = pathlib.Path(tmp) / "bad-ver-repo"
+            self._init_git_addons_repo(bad_ver_repo)
+            manifest_path = bad_ver_repo / "chrome-asone" / "manifest.json"
+            manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest_data["version"] = "0.1.0-beta1"
+            manifest_path.write_text(json.dumps(manifest_data, indent=2) + "\n", encoding="utf-8")
+            git(bad_ver_repo, "add", "chrome-asone/manifest.json")
+            git(bad_ver_repo, "commit", "-m", "bad version")
+            out_bad_ver = pathlib.Path(tmp) / "out-bad-ver"
+            with self.assertRaises(ValueError):
+                spakuj.package_all(bad_ver_repo, out_bad_ver)
+            self.assertFalse(out_bad_ver.exists())
+
     def test_rejects_out_dir_inside_sources(self) -> None:
         for bad_rel in (
             "chrome-asone",
@@ -210,24 +256,17 @@ class PackageTests(unittest.TestCase):
             self.assertFalse((REPO / "chrome-asone" / "paczki").exists())
             self.assertFalse((REPO / "thunderbird-asone" / "paczki").exists())
 
-    def test_excludes_untracked_files_and_rejects_symlinks_with_atomic_cleanup(self) -> None:
+    def test_excludes_untracked_files_and_isolates_git_index(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             repo = root / "repo"
-            shutil.copytree(REPO / "chrome-asone", repo / "chrome-asone")
-            shutil.copytree(REPO / "thunderbird-asone", repo / "thunderbird-asone")
+            self._init_git_addons_repo(repo)
             # Odziedziczony GIT_INDEX_FILE nie może zostać naruszony przez pomocnika `git` ani pakowarkę.
             fake_index = root / "external.index"
             fake_index.write_bytes(b"zewnetrzny-indeks")
             prev_idx = os.environ.get("GIT_INDEX_FILE")
             os.environ["GIT_INDEX_FILE"] = str(fake_index)
             try:
-                git(repo, "init")
-                git(repo, "config", "user.name", "Test")
-                git(repo, "config", "user.email", "test@example.invalid")
-                git(repo, "add", ".")
-                git(repo, "commit", "-m", "init")
-
                 # Nieśledzony plik nie może trafić do archiwów.
                 untracked = repo / "chrome-asone" / "lokalny-sekret.js"
                 untracked.write_text("const SECRET = 'x';\n", encoding="utf-8")
@@ -244,17 +283,37 @@ class PackageTests(unittest.TestCase):
                 else:
                     os.environ["GIT_INDEX_FILE"] = prev_idx
 
-            # Złamanie po utworzeniu wcześniejszych paczek (dowiązanie w thunderbird-asone) nie zostawia .tmp ani półproduktów.
+    def test_rejects_symlinks_without_leaving_release_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            repo = root / "repo"
+            self._init_git_addons_repo(repo)
+
             outside = root / "outside.txt"
             outside.write_text("outside", encoding="utf-8")
             tb_extra = repo / "thunderbird-asone" / "link.js"
-            os.symlink(outside, tb_extra)
-            git(repo, "add", "thunderbird-asone/link.js")
+            try:
+                os.symlink(outside, tb_extra)
+            except OSError as err:
+                if (
+                    isinstance(err, PermissionError)
+                    or getattr(err, "winerror", None) == 1314
+                    or err.errno in (errno.EPERM, errno.EACCES)
+                ):
+                    self.skipTest(f"Brak uprawnień do tworzenia dowiązań symbolicznych: {err}")
+                raise
 
-            out2 = root / "out2"
+            git(repo, "add", "thunderbird-asone/link.js")
+            out_staged = root / "out-staged"
             with self.assertRaises(ValueError):
-                spakuj.package_all(repo, out2)
-            self.assertFalse(out2.exists())
+                spakuj.package_all(repo, out_staged)
+            self.assertFalse(out_staged.exists())
+
+            git(repo, "commit", "-m", "symlink")
+            out_committed = root / "out-committed"
+            with self.assertRaises(ValueError):
+                spakuj.package_all(repo, out_committed)
+            self.assertFalse(out_committed.exists())
 
     def test_rejects_differing_shared_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -386,7 +445,7 @@ class PackageTests(unittest.TestCase):
 
 class MockReceiverTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.server = odbiornik_testowy.MockReceiverServer(("127.0.0.1", 0), quiet=True)
+        self.server = odbiornik_testowy.bind_non_default_server(0, quiet=True)
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
