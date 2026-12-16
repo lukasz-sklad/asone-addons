@@ -301,8 +301,80 @@ class PackageTests(unittest.TestCase):
 
             with self.assertRaises(ValueError):
                 spakuj.package_all(git_repo, root / "out-all")
+
+            # Lokalny tryb --tylko-thunderbird pakuje bieżące drzewo robocze (w tym niezatwierdzoną poprawkę),
+            # lecz nadal odrzuca brakujący plik współdzielony po usunięciu z dysku.
+            popup_js = git_repo / "thunderbird-asone" / "popup.js"
+            popup_js.write_text(popup_js.read_text(encoding="utf-8") + "\n// test lokalny\n", encoding="utf-8")
+            tb_built = spakuj.package_all(git_repo, root / "out-tb-local", only_thunderbird=True)
+            with zipfile.ZipFile(tb_built[0]) as zt:
+                self.assertIn(b"// test lokalny", zt.read("popup.js"))
+
+            (git_repo / "thunderbird-asone" / "options.js").unlink()
             with self.assertRaises(ValueError):
-                spakuj.package_all(git_repo, root / "out-tb", only_thunderbird=True)
+                spakuj.package_all(git_repo, root / "out-tb-missing", only_thunderbird=True)
+
+    def test_autocrlf_checkout_produces_identical_lf_archives(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            lf_repo = root / "lf-repo"
+            crlf_repo = root / "crlf-repo"
+            self._init_git_addons_repo(lf_repo)
+            self._init_git_addons_repo(crlf_repo)
+
+            git(crlf_repo, "config", "core.autocrlf", "true")
+            for folder in ("chrome-asone", "thunderbird-asone"):
+                for path in (crlf_repo / folder).rglob("*"):
+                    if path.is_file() and path.suffix in {".js", ".json", ".html", ".css"}:
+                        raw = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                        path.write_bytes(raw)
+
+            lf_pkgs = spakuj.package_all(lf_repo, root / "out-lf")
+            crlf_pkgs = spakuj.package_all(crlf_repo, root / "out-crlf")
+            self.assertEqual([p.name for p in lf_pkgs], [p.name for p in crlf_pkgs])
+            for p_lf, p_crlf in zip(lf_pkgs, crlf_pkgs, strict=True):
+                self.assertEqual(p_lf.read_bytes(), p_crlf.read_bytes(), f"{p_lf.name} musi pozostać w LF przy autocrlf")
+
+    def test_head_switch_mid_run_and_foreign_file_preserved_on_rollback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            real_oid = spakuj._resolve_head_commit(REPO)
+            out_switch = root / "out-switch"
+            with mock.patch.object(spakuj, "_resolve_head_commit", side_effect=[real_oid, "deadbeef" * 5]):
+                with self.assertRaises(ValueError):
+                    spakuj.package_all(REPO, out_switch)
+            self.assertEqual(list(out_switch.iterdir()), [])
+
+            out = root / "out-rollback"
+            out.mkdir()
+            cr = out / "asone-chromium-0.1.0.zip"
+            tb = out / "asone-thunderbird-0.1.0.xpi"
+            ff_dir = out / "asone-firefox-0.1.0.xpi"
+            cr.write_bytes(b"stare-chromium")
+            tb.write_bytes(b"stary-thunderbird")
+            ff_dir.mkdir()
+
+            orig_replace = os.replace
+            injected_foreign = False
+
+            def racing_replace(src_p: str | os.PathLike[str], dst_p: str | os.PathLike[str]) -> None:
+                nonlocal injected_foreign
+                orig_replace(src_p, dst_p)
+                if not injected_foreign and pathlib.Path(dst_p) == cr:
+                    injected_foreign = True
+                    foreign_tmp = out / "obcy.tmp"
+                    foreign_tmp.write_bytes(b"obcy-nowszy-zapis")
+                    orig_replace(foreign_tmp, cr)
+
+            with mock.patch.object(spakuj.os, "replace", side_effect=racing_replace):
+                with self.assertRaises(IsADirectoryError):
+                    spakuj.package_all(REPO, out)
+
+            self.assertTrue(injected_foreign)
+            self.assertEqual(cr.read_bytes(), b"obcy-nowszy-zapis")
+            self.assertEqual(tb.read_bytes(), b"stary-thunderbird")
+            self.assertTrue(ff_dir.is_dir())
+            self.assertEqual(sorted(p.name for p in out.iterdir()), sorted([cr.name, ff_dir.name, tb.name]))
 
     def test_backup_unlink_oserror_keeps_published_packages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
