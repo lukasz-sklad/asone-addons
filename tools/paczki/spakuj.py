@@ -10,6 +10,7 @@ Tworzy powtarzalne archiwa ZIP/XPI (stała data i uprawnienia w nagłówkach ZIP
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import html.parser
 import json
@@ -19,6 +20,11 @@ import posixpath
 import subprocess
 import tempfile
 import zipfile
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - platformy bez fcntl (np. Windows)
+    fcntl = None  # type: ignore[assignment]
 
 ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 ZIP_FILE_MODE = 0o100644 << 16
@@ -201,16 +207,24 @@ def _read_git_blobs(repo: pathlib.Path, oids: list[str]) -> list[bytes]:
     return blobs
 
 
-def _assert_clean_git_tree(repo: pathlib.Path, paths: list[str], error_message: str) -> None:
-    git_env = clean_git_env()
+def _resolve_head_commit(repo: pathlib.Path) -> str:
     head_check = subprocess.run(
         ["git", "-C", str(repo), "rev-parse", "--verify", "HEAD^{commit}"],
         capture_output=True,
-        env=git_env,
+        text=True,
+        env=clean_git_env(),
     )
     if head_check.returncode != 0:
         raise ValueError("Repozytorium Git nie ma zatwierdzonej rewizji HEAD")
-    for diff_args in (["diff", "--quiet", "HEAD", "--", *paths], ["diff", "--cached", "--quiet", "HEAD", "--", *paths]):
+    return head_check.stdout.strip()
+
+
+def _assert_clean_git_commit(repo: pathlib.Path, commit_oid: str, paths: list[str], error_message: str) -> None:
+    git_env = clean_git_env()
+    for diff_args in (
+        ["diff", "--quiet", commit_oid, "--", *paths],
+        ["diff", "--cached", "--quiet", commit_oid, "--", *paths],
+    ):
         diff_res = subprocess.run(
             ["git", "-C", str(repo), *diff_args],
             capture_output=True,
@@ -220,49 +234,58 @@ def _assert_clean_git_tree(repo: pathlib.Path, paths: list[str], error_message: 
             raise ValueError(error_message)
 
 
-def collect_source_entries(repo: pathlib.Path, src: pathlib.Path, *, require_git: bool) -> list[tuple[str, bytes]]:
-    has_git = (repo / ".git").exists()
-    if require_git and not has_git:
-        raise ValueError("Budowanie paczek do sklepów wymaga repozytorium Git z zatwierdzoną rewizją HEAD")
+def _hash_working_tree_paths(repo: pathlib.Path, repo_rels: list[str]) -> list[str]:
+    if not repo_rels:
+        return []
+    payload = ("\n".join(repo_rels) + "\n").encode("utf-8")
+    res = subprocess.run(
+        ["git", "-C", str(repo), "hash-object", "--stdin-paths"],
+        input=payload,
+        capture_output=True,
+        check=True,
+        env=clean_git_env(),
+    )
+    oids = res.stdout.decode("ascii").splitlines()
+    if len(oids) != len(repo_rels):
+        raise ValueError("Nieoczekiwana liczba wyników git hash-object")
+    return oids
 
-    if has_git:
-        rel_src = src.relative_to(repo).as_posix()
-        _assert_clean_git_tree(
-            repo,
-            [rel_src],
-            f"Źródła dodatku w '{rel_src}' zawierają niezatwierdzone zmiany względem HEAD",
-        )
-        res = subprocess.run(
-            ["git", "-C", str(repo), "ls-tree", "-r", "-z", "HEAD", "--", rel_src],
-            capture_output=True,
-            check=True,
-            env=clean_git_env(),
-        )
-        parsed_entries: list[tuple[pathlib.Path, str, str]] = []
-        candidates: list[pathlib.Path] = []
-        for raw_entry in res.stdout.split(b"\x00"):
-            if not raw_entry:
-                continue
-            meta, repo_rel = raw_entry.decode("utf-8").split("\t", 1)
-            mode, obj_type, oid = meta.split(" ")
-            if obj_type != "blob" or mode not in ("100644", "100755"):
-                raise ValueError(f"Niedozwolony wpis Git ({mode} {obj_type}) w źródłach dodatku: {repo_rel}")
-            path = repo / repo_rel
-            if not path.exists() and not path.is_symlink():
-                raise ValueError(f"Brak pliku śledzonego w gicie: {path}")
-            candidates.append(path)
-            parsed_entries.append((path, oid, repo_rel))
 
-        _assert_no_symlinks(src, candidates)
-        included = [(path, oid, repo_rel) for path, oid, repo_rel in parsed_entries if should_include(path, src)]
-        blobs = _read_git_blobs(repo, [oid for _, oid, _ in included])
-        entries: list[tuple[str, bytes]] = []
-        for (path, _, repo_rel), blob_bytes in zip(included, blobs, strict=True):
-            if path.read_bytes() != blob_bytes:
-                raise ValueError(f"Plik roboczy różni się od rewizji HEAD: {repo_rel}")
-            entries.append((path.relative_to(src).as_posix(), blob_bytes))
-        return sorted(entries, key=lambda item: item[0])
+def collect_git_commit_entries(repo: pathlib.Path, src: pathlib.Path, commit_oid: str) -> list[tuple[str, bytes]]:
+    rel_src = src.relative_to(repo).as_posix()
+    res = subprocess.run(
+        ["git", "-C", str(repo), "ls-tree", "-r", "-z", commit_oid, "--", rel_src],
+        capture_output=True,
+        check=True,
+        env=clean_git_env(),
+    )
+    parsed_entries: list[tuple[pathlib.Path, str, str]] = []
+    candidates: list[pathlib.Path] = []
+    for raw_entry in res.stdout.split(b"\x00"):
+        if not raw_entry:
+            continue
+        meta, repo_rel = raw_entry.decode("utf-8").split("\t", 1)
+        mode, obj_type, oid = meta.split(" ")
+        if obj_type != "blob" or mode not in ("100644", "100755"):
+            raise ValueError(f"Niedozwolony wpis Git ({mode} {obj_type}) w źródłach dodatku: {repo_rel}")
+        path = repo / repo_rel
+        if not path.exists() and not path.is_symlink():
+            raise ValueError(f"Brak pliku śledzonego w gicie: {path}")
+        candidates.append(path)
+        parsed_entries.append((path, oid, repo_rel))
 
+    _assert_no_symlinks(src, candidates)
+    included = [(path, oid, repo_rel) for path, oid, repo_rel in parsed_entries if should_include(path, src)]
+    wt_oids = _hash_working_tree_paths(repo, [repo_rel for _, _, repo_rel in included])
+    for (_, oid, repo_rel), wt_oid in zip(included, wt_oids, strict=True):
+        if wt_oid != oid:
+            raise ValueError(f"Plik roboczy różni się od rewizji HEAD: {repo_rel}")
+    blobs = _read_git_blobs(repo, [oid for _, oid, _ in included])
+    entries = [(path.relative_to(src).as_posix(), blob_bytes) for (path, _, _), blob_bytes in zip(included, blobs, strict=True)]
+    return sorted(entries, key=lambda item: item[0])
+
+
+def collect_working_tree_entries(src: pathlib.Path) -> list[tuple[str, bytes]]:
     candidates = list(src.rglob("*"))
     _assert_no_symlinks(src, candidates)
     files = sorted((p for p in candidates if should_include(p, src)), key=lambda p: p.relative_to(src).as_posix())
@@ -311,20 +334,18 @@ def collect_manifest_refs(manifest: dict) -> list[str]:
 
 
 def write_deterministic_zip(
-    repo: pathlib.Path,
-    src: pathlib.Path,
+    src_name: str,
+    entries: list[tuple[str, bytes]],
     tmp_dest: pathlib.Path,
     final_name: str,
     manifest: dict,
     *,
-    require_git: bool,
     shared_bytes: dict[str, bytes],
 ) -> pathlib.Path:
-    entries = collect_source_entries(repo, src, require_git=require_git)
     entry_map = dict(entries)
     rel_names = set(entry_map)
 
-    expected = EXPECTED_FILES.get(src.name)
+    expected = EXPECTED_FILES.get(src_name)
     if expected is not None:
         missing = sorted(expected - rel_names)
         extra = sorted(rel_names - expected)
@@ -413,20 +434,11 @@ SHARED_FILES = (
 )
 
 
-def validate_shared_files(repo: pathlib.Path) -> dict[str, bytes]:
+def validate_working_tree_shared_files(repo: pathlib.Path) -> dict[str, bytes]:
     browser_dir = repo / "chrome-asone"
     tb_dir = repo / "thunderbird-asone"
     if not browser_dir.is_dir() or not tb_dir.is_dir():
         return {}
-    if (repo / ".git").exists():
-        shared_git_paths = [
-            f"{folder}/{rel}" for folder in ("chrome-asone", "thunderbird-asone") for rel in SHARED_FILES
-        ]
-        _assert_clean_git_tree(
-            repo,
-            shared_git_paths,
-            "Wspólne pliki dodatków zawierają niezatwierdzone zmiany względem HEAD",
-        )
     _assert_no_symlinks(browser_dir, [browser_dir / rel for rel in SHARED_FILES])
     _assert_no_symlinks(tb_dir, [tb_dir / rel for rel in SHARED_FILES])
 
@@ -443,90 +455,142 @@ def validate_shared_files(repo: pathlib.Path) -> dict[str, bytes]:
     return shared_bytes
 
 
+@contextlib.contextmanager
+def _lock_out_dir(out_dir: pathlib.Path):
+    # Blokada na deskryptorze katalogu nie zostawia dodatkowych plików .lock w katalogu docelowym.
+    dir_fd = os.open(out_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        if fcntl is not None:
+            fcntl.flock(dir_fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            if fcntl is not None:
+                fcntl.flock(dir_fd, fcntl.LOCK_UN)
+        finally:
+            os.close(dir_fd)
+
+
+def _file_id(path: pathlib.Path) -> tuple[int, int] | None:
+    try:
+        st = os.lstat(path)
+        return (st.st_dev, st.st_ino)
+    except OSError:
+        return None
+
+
 def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: bool = False) -> list[pathlib.Path]:
     validate_out_dir(repo, out_dir)
-    shared_bytes = validate_shared_files(repo)
-    require_git = not only_thunderbird
     out_dir.mkdir(parents=True, exist_ok=True)
-
-    staged: list[tuple[pathlib.Path, pathlib.Path]] = []
-    backups: list[tuple[pathlib.Path, pathlib.Path]] = []
-    placed_new: list[pathlib.Path] = []
-    published = False
-    try:
+    with _lock_out_dir(out_dir):
+        commit_oid: str | None = None
+        build_jobs: list[tuple[str, list[tuple[str, bytes]], str, dict]] = []
         if not only_thunderbird:
-            browser_src = repo / "chrome-asone"
-            browser_manifest = json.loads((browser_src / "manifest.json").read_text(encoding="utf-8"))
+            if not (repo / ".git").exists():
+                raise ValueError("Budowanie paczek do sklepów wymaga repozytorium Git z zatwierdzoną rewizją HEAD")
+            commit_oid = _resolve_head_commit(repo)
+            _assert_clean_git_commit(
+                repo,
+                commit_oid,
+                ["chrome-asone", "thunderbird-asone"],
+                "Źródła dodatków zawierają niezatwierdzone zmiany względem HEAD",
+            )
+            browser_entries = collect_git_commit_entries(repo, repo / "chrome-asone", commit_oid)
+            tb_entries = collect_git_commit_entries(repo, repo / "thunderbird-asone", commit_oid)
+            browser_map = dict(browser_entries)
+            tb_map = dict(tb_entries)
+
+            shared_bytes: dict[str, bytes] = {}
+            for rel in SHARED_FILES:
+                if rel not in browser_map or rel not in tb_map:
+                    raise ValueError(f"Brak pliku wspólnego obu dodatków w rewizji HEAD: {rel}")
+                if browser_map[rel] != tb_map[rel]:
+                    raise ValueError(f"Różni się wspólny plik dodatków: thunderbird-asone/{rel}")
+                shared_bytes[rel] = browser_map[rel]
+
+            if "manifest.json" not in browser_map or "manifest.json" not in tb_map:
+                raise ValueError("Brak manifest.json w zatwierdzonej rewizji HEAD")
+            browser_manifest = json.loads(browser_map["manifest.json"].decode("utf-8"))
+            tb_manifest = json.loads(tb_map["manifest.json"].decode("utf-8"))
             version = browser_manifest["version"]
-            for name, manifest_variant in (
-                (f"asone-chromium-{version}.zip", build_chromium_manifest(browser_manifest)),
-                (f"asone-firefox-{version}.xpi", build_firefox_manifest(browser_manifest)),
-            ):
+            tb_version = tb_manifest["version"]
+            build_jobs.extend([
+                ("chrome-asone", browser_entries, f"asone-chromium-{version}.zip", build_chromium_manifest(browser_manifest)),
+                ("chrome-asone", browser_entries, f"asone-firefox-{version}.xpi", build_firefox_manifest(browser_manifest)),
+                ("thunderbird-asone", tb_entries, f"asone-thunderbird-{tb_version}.xpi", build_thunderbird_manifest(tb_manifest)),
+            ])
+        else:
+            shared_bytes = validate_working_tree_shared_files(repo)
+            tb_entries = collect_working_tree_entries(repo / "thunderbird-asone")
+            tb_map = dict(tb_entries)
+            if "manifest.json" not in tb_map:
+                raise ValueError("Brak manifest.json w thunderbird-asone")
+            tb_manifest = json.loads(tb_map["manifest.json"].decode("utf-8"))
+            tb_version = tb_manifest["version"]
+            build_jobs.append(
+                ("thunderbird-asone", tb_entries, f"asone-thunderbird-{tb_version}.xpi", build_thunderbird_manifest(tb_manifest))
+            )
+
+        staged: list[tuple[pathlib.Path, pathlib.Path]] = []
+        backups: list[tuple[pathlib.Path, pathlib.Path, tuple[int, int] | None]] = []
+        placed_new: list[tuple[pathlib.Path, tuple[int, int] | None]] = []
+        published = False
+        try:
+            for src_name, entries, final_name, manifest_variant in build_jobs:
                 fd, tmp_name = tempfile.mkstemp(prefix=".asone-pkg-", suffix=".tmp", dir=out_dir)
                 os.close(fd)
                 tmp_path = pathlib.Path(tmp_name)
-                staged.append((tmp_path, out_dir / name))
+                staged.append((tmp_path, out_dir / final_name))
                 write_deterministic_zip(
-                    repo,
-                    browser_src,
+                    src_name,
+                    entries,
                     tmp_path,
-                    name,
+                    final_name,
                     manifest_variant,
-                    require_git=require_git,
                     shared_bytes=shared_bytes,
                 )
 
-        tb_src = repo / "thunderbird-asone"
-        tb_manifest = json.loads((tb_src / "manifest.json").read_text(encoding="utf-8"))
-        tb_version = tb_manifest["version"]
-        tb_name = f"asone-thunderbird-{tb_version}.xpi"
-        fd, tmp_name = tempfile.mkstemp(prefix=".asone-pkg-", suffix=".tmp", dir=out_dir)
-        os.close(fd)
-        tmp_path = pathlib.Path(tmp_name)
-        staged.append((tmp_path, out_dir / tb_name))
-        write_deterministic_zip(
-            repo,
-            tb_src,
-            tmp_path,
-            tb_name,
-            build_thunderbird_manifest(tb_manifest),
-            require_git=require_git,
-            shared_bytes=shared_bytes,
-        )
+            if commit_oid is not None and _resolve_head_commit(repo) != commit_oid:
+                raise ValueError("Rewizja HEAD zmieniła się w trakcie budowania paczek")
 
-        for tmp_path, final_path in staged:
-            if os.path.lexists(final_path):
-                if final_path.is_dir() and not final_path.is_symlink():
-                    raise IsADirectoryError(f"Ścieżka docelowa jest katalogiem: {final_path}")
-                fd_bak, bak_name = tempfile.mkstemp(prefix=".asone-bak-", suffix=".tmp", dir=out_dir)
-                os.close(fd_bak)
-                bak_path = pathlib.Path(bak_name)
-                os.replace(final_path, bak_path)
-                backups.append((final_path, bak_path))
-                os.replace(tmp_path, final_path)
-            else:
-                os.replace(tmp_path, final_path)
-                placed_new.append(final_path)
+            for tmp_path, final_path in staged:
+                placed_id = _file_id(tmp_path)
+                if os.path.lexists(final_path):
+                    if final_path.is_dir() and not final_path.is_symlink():
+                        raise IsADirectoryError(f"Ścieżka docelowa jest katalogiem: {final_path}")
+                    fd_bak, bak_name = tempfile.mkstemp(prefix=".asone-bak-", suffix=".tmp", dir=out_dir)
+                    os.close(fd_bak)
+                    bak_path = pathlib.Path(bak_name)
+                    os.replace(final_path, bak_path)
+                    backups.append((final_path, bak_path, placed_id))
+                    os.replace(tmp_path, final_path)
+                else:
+                    os.replace(tmp_path, final_path)
+                    placed_new.append((final_path, placed_id))
 
-        published = True
-        return [final_path for _, final_path in staged]
-    except Exception:
-        for tmp_path, _ in staged:
-            tmp_path.unlink(missing_ok=True)
-        for new_path in placed_new:
-            new_path.unlink(missing_ok=True)
-        for orig_path, bak_path in reversed(backups):
-            if os.path.lexists(bak_path):
-                os.replace(bak_path, orig_path)
-        raise
-    finally:
-        # Sprzątanie kopii zapasowych po zakończeniu transakcji — błąd unlink nie cofa opublikowanego zestawu.
-        if published:
-            for _, bak_path in backups:
-                try:
-                    bak_path.unlink(missing_ok=True)
-                except OSError:
-                    pass
+            published = True
+            return [final_path for _, final_path in staged]
+        except Exception:
+            for tmp_path, _ in staged:
+                tmp_path.unlink(missing_ok=True)
+            for new_path, placed_id in placed_new:
+                if placed_id is not None and _file_id(new_path) == placed_id:
+                    new_path.unlink(missing_ok=True)
+            for orig_path, bak_path, placed_id in reversed(backups):
+                if os.path.lexists(bak_path):
+                    if (placed_id is not None and _file_id(orig_path) == placed_id) or not os.path.lexists(orig_path):
+                        os.replace(bak_path, orig_path)
+                    else:
+                        bak_path.unlink(missing_ok=True)
+            raise
+        finally:
+            # Sprzątanie kopii zapasowych po zakończeniu transakcji — błąd unlink nie cofa opublikowanego zestawu.
+            if published:
+                for _, bak_path, _ in backups:
+                    try:
+                        bak_path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
 
 
 def main(argv: list[str] | None = None) -> int:

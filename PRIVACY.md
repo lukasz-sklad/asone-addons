@@ -44,13 +44,19 @@ Dotyczy obu dodatków z tego repozytorium:
     `storage.local` przeglądarki lub Thunderbirda i nie powiadamia programu AsOne).
   - **Konfiguracja ręczna w Opcjach › Zaawansowane (AsOne 0.1.37 lub mostek `asone-bridge`):**
     zamiast parowania z przyciskiem *Zezwól* dodatek może korzystać ze wspólnego tokenu skopiowanego
-    ręcznie z ustawień AsOne 0.1.37 albo z pliku konfiguracji mostka `~/.config/asone-bridge/config.json`
-    (bez osobnego tokenu dla każdego dodatku). Dostęp po stronie odbiornika cofa się przez
+    ręcznie z ustawień AsOne 0.1.37 albo z aktywnego pliku konfiguracji mostka `config.json` (bez
+    osobnego tokenu dla każdego dodatku). Aktywną ścieżkę pliku `config.json` mostka wyznacza
+    zmienna `ASONE_BRIDGE_CONFIG` (wpisywana do jednostki `asone-bridge.service`), a gdy nie jest
+    ustawiona — `${XDG_CONFIG_HOME}/asone-bridge/config.json` lub domyślnie
+    `~/.config/asone-bridge/config.json`. Dostęp po stronie odbiornika cofa się na stałe przez
     usunięcie wpisu *Token wklejony ręcznie* w AsOne albo — w przypadku mostka `asone-bridge` —
-    przez zatrzymanie mostka bądź zmianę wartości `token` w `config.json` **i restart mostka
-    `asone-bridge`** (mostek wczytuje token do pamięci przy uruchomieniu, więc dotychczasowy token
-    pozostaje ważny aż do restartu). Osobno można wyczyścić pole tokenu w *Opcjach › Zaawansowane*
-    i kliknąć **Zapisz**, aby nadpisać kopię w `storage.local` pustą wartością.
+    przez zmianę wartości `token` w aktywnym `config.json` **i restart mostka `asone-bridge`**
+    (mostek wczytuje token do pamięci przy uruchomieniu, więc dotychczasowy token pozostaje ważny
+    aż do restartu) bądź trwałe wyłączenie i zatrzymanie usługi
+    (`systemctl --user disable --now asone-bridge.service`). Samo zatrzymanie mostka bez zmiany
+    tokenu jedynie tymczasowo wstrzymuje odbiór na czas zatrzymania procesu (po ponownym
+    uruchomieniu dotychczasowy token nadal działa). Osobno można wyczyścić pole tokenu w *Opcjach ›
+    Zaawansowane* i kliknąć **Zapisz**, aby nadpisać kopię w `storage.local` pustą wartością.
 - **Dane przechowywane lokalnie w przeglądarce / Thunderbirdzie:**
   - `storage.local`: lokalny adres odbiornika/mostka (`127.0.0.1` / `localhost`), token oraz
     ostatnio użyty rozmiar okienka dodatku (`popupSize`).
@@ -98,13 +104,19 @@ Applies to both add-ons in this repository:
     a separate local action that stores an empty value in `storage.local` only after saving, without
     notifying AsOne.
   - **Manual token in Options › Zaawansowane (AsOne 0.1.37 or `asone-bridge`):** instead of the
-    interactive *Zezwól* prompt, users may manually paste the shared token from AsOne 0.1.37 or
-    `~/.config/asone-bridge/config.json` (no per-extension token is issued). Revoke access on the
-    receiver by removing the manual token entry in AsOne, or for `asone-bridge` by stopping the
-    bridge or changing `token` in `config.json` **and restarting `asone-bridge`** (since
-    `asone-bridge` loads the token into memory at startup, the previous token stays valid until the
-    bridge is restarted). Separately, clearing the token field in *Options › Zaawansowane* and
-    clicking **Zapisz** (Save) overwrites the local copy in `storage.local` with an empty token.
+    interactive *Zezwól* prompt, users may manually paste the shared token from AsOne 0.1.37 or the
+    active `asone-bridge` `config.json` file (no per-extension token is issued). The active
+    configuration file path is resolved via `ASONE_BRIDGE_CONFIG` (set in `asone-bridge.service`),
+    or otherwise `${XDG_CONFIG_HOME}/asone-bridge/config.json`, falling back to
+    `~/.config/asone-bridge/config.json` by default. Permanently revoke access on the receiver by
+    removing the manual token entry in AsOne, or for `asone-bridge` by changing `token` in the
+    active `config.json` **and restarting `asone-bridge`** (since `asone-bridge` loads the token
+    into memory at startup, the previous token stays valid until the bridge is restarted), or by
+    disabling and stopping the service (`systemctl --user disable --now asone-bridge.service`).
+    Merely stopping `asone-bridge` without rotating the token only suspends access temporarily
+    while the process is stopped (the previous token remains accepted once restarted). Separately,
+    clearing the token field in *Options › Zaawansowane* and clicking **Zapisz** (Save) overwrites
+    the local copy in `storage.local` with an empty token.
 - **Local extension storage only:**
   - `storage.local`: local loopback URL (`127.0.0.1` / `localhost`), token, and popup window size
     (`popupSize`).

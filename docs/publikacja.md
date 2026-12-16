@@ -19,9 +19,11 @@ Rozpakowany katalog `chrome-asone/` zachowuje oba klucze, dzięki czemu w trybie
 działa bezpośrednio zarówno w przeglądarkach na Chromium, jak i w Firefoksie. Przy pakowaniu
 `tools/paczki/spakuj.py` rozdziela manifest automatycznie, bo walidator Chrome Web Store odrzuca
 `background.scripts` w Manifest V3, a Mozilla ostrzega na `service_worker`.
-Paczki do sklepów budowane są wyłącznie z czystej, zatwierdzonej rewizji `HEAD` w repozytorium Git,
-a pakowarka dodatkowo weryfikuje ścisłą listę dozwolonych plików obu dodatków, odwołania z manifestu
-i HTML oraz zgodność plików współdzielonych w gotowym archiwum.
+Paczki do sklepów (`tools/paczki/spakuj.sh`) budowane są wyłącznie z jednej przypiętej rewizji
+`HEAD` w repozytorium Git (niezależnie od ustawienia `core.autocrlf`), a pakowarka dodatkowo
+weryfikuje ścisłą listę dozwolonych plików obu dodatków, odwołania z manifestu i HTML oraz
+zgodność plików współdzielonych w gotowym archiwum; lokalna instalacja testowa
+`tools/thunderbird/spakuj.sh` (`--tylko-thunderbird`) pakuje bieżące drzewo robocze.
 
 Dodatkowe pliki wymagane przy zgłoszeniu:
 - Licencje: [LICENSE-MIT](../LICENSE-MIT) / [LICENSE-APACHE](../LICENSE-APACHE)
