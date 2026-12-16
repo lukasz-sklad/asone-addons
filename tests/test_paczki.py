@@ -61,6 +61,10 @@ class PackageTests(unittest.TestCase):
     def _init_git_addons_repo(self, repo: pathlib.Path) -> None:
         shutil.copytree(REPO / "chrome-asone", repo / "chrome-asone")
         shutil.copytree(REPO / "thunderbird-asone", repo / "thunderbird-asone")
+        for folder in ("chrome-asone", "thunderbird-asone"):
+            for path in (repo / folder).rglob("*"):
+                if path.is_file() and path.suffix in {".js", ".json", ".html", ".css"}:
+                    path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
         git(repo, "init")
         git(repo, "config", "user.name", "Test")
         git(repo, "config", "user.email", "test@example.invalid")
@@ -254,16 +258,25 @@ class PackageTests(unittest.TestCase):
             shutil.copytree(REPO / "chrome-asone", plain_repo / "chrome-asone")
             shutil.copytree(REPO / "thunderbird-asone", plain_repo / "thunderbird-asone")
 
-            # Budowa sklepowych paczek bez .git jest odrzucana; tryb samego Thunderbirda działa na czystej kopii.
+            # Budowa sklepowych paczek bez .git jest odrzucana; lokalny tryb --tylko-thunderbird
+            # pozwala dodać własny plik roboczy podczas testów, lecz nadal sprawdza odwołania HTML i manifestu.
             with self.assertRaises(ValueError):
                 spakuj.package_all(plain_repo, root / "out-store-plain")
             tb_only = spakuj.package_all(plain_repo, root / "out-tb-plain", only_thunderbird=True)
             self.assertEqual([p.name for p in tb_only], ["asone-thunderbird-0.1.0.xpi"])
 
-            # Nadmiarowy plik w kopii bez .git także przerywa pakowanie.
-            (plain_repo / "thunderbird-asone" / "nadmiarowy.js").write_text("// extra\n", encoding="utf-8")
+            (plain_repo / "thunderbird-asone" / "lokalny_pomocnik.js").write_text("// extra\n", encoding="utf-8")
+            tb_local_extra = spakuj.package_all(plain_repo, root / "out-tb-extra", only_thunderbird=True)
+            with zipfile.ZipFile(tb_local_extra[0]) as zt:
+                self.assertIn("lokalny_pomocnik.js", zt.namelist())
+
+            popup_html = plain_repo / "thunderbird-asone" / "popup.html"
+            popup_html.write_text(
+                popup_html.read_text(encoding="utf-8").replace("</body>", '<script src="brakujacy.js"></script></body>'),
+                encoding="utf-8",
+            )
             with self.assertRaises(ValueError):
-                spakuj.package_all(plain_repo, root / "out-tb-extra", only_thunderbird=True)
+                spakuj.package_all(plain_repo, root / "out-tb-broken-html", only_thunderbird=True)
 
             git_repo = root / "git"
             self._init_git_addons_repo(git_repo)
@@ -335,46 +348,114 @@ class PackageTests(unittest.TestCase):
             for p_lf, p_crlf in zip(lf_pkgs, crlf_pkgs, strict=True):
                 self.assertEqual(p_lf.read_bytes(), p_crlf.read_bytes(), f"{p_lf.name} musi pozostać w LF przy autocrlf")
 
-    def test_head_switch_mid_run_and_foreign_file_preserved_on_rollback(self) -> None:
+    def test_real_head_switch_mid_run_uses_pinned_commit_and_aborts_publish(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            real_oid = spakuj._resolve_head_commit(REPO)
+            switch_repo = root / "switch-repo"
+            self._init_git_addons_repo(switch_repo)
+            commit1 = spakuj._resolve_head_commit(switch_repo)
+
+            git(switch_repo, "checkout", "-b", "other")
+            tb_popup = switch_repo / "thunderbird-asone" / "popup.js"
+            tb_popup.write_text(tb_popup.read_text(encoding="utf-8") + "\n// drugi commit\n", encoding="utf-8")
+            git(switch_repo, "add", "thunderbird-asone/popup.js")
+            git(switch_repo, "commit", "-m", "second")
+            commit2 = spakuj._resolve_head_commit(switch_repo)
+            git(switch_repo, "checkout", "-")
+
+            orig_collect = spakuj.collect_git_commit_entries
+            seen_oids: list[str] = []
+
+            def tracking_collect(repo_p: pathlib.Path, src_p: pathlib.Path, commit_oid: str) -> list[tuple[str, bytes]]:
+                seen_oids.append(commit_oid)
+                res = orig_collect(repo_p, src_p, commit_oid)
+                if len(seen_oids) == 1:
+                    git(switch_repo, "update-ref", "HEAD", commit2)
+                return res
+
             out_switch = root / "out-switch"
-            with mock.patch.object(spakuj, "_resolve_head_commit", side_effect=[real_oid, "deadbeef" * 5]):
-                with self.assertRaises(ValueError):
-                    spakuj.package_all(REPO, out_switch)
+            with mock.patch.object(spakuj, "collect_git_commit_entries", side_effect=tracking_collect):
+                with self.assertRaisesRegex(ValueError, "Rewizja HEAD zmieniła się"):
+                    spakuj.package_all(switch_repo, out_switch)
+
+            self.assertEqual(seen_oids, [commit1, commit1])
             self.assertEqual(list(out_switch.iterdir()), [])
 
-            out = root / "out-rollback"
-            out.mkdir()
-            cr = out / "asone-chromium-0.1.0.zip"
-            tb = out / "asone-thunderbird-0.1.0.xpi"
-            ff_dir = out / "asone-firefox-0.1.0.xpi"
+    def test_ctrl_c_partial_rollback_error_and_crash_recovery(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+
+            # A: przerwanie KeyboardInterrupt w trakcie podmiany przywraca poprzednie paczki.
+            out_int = root / "out-int"
+            out_int.mkdir()
+            cr = out_int / "asone-chromium-0.1.0.zip"
+            ff = out_int / "asone-firefox-0.1.0.xpi"
+            tb = out_int / "asone-thunderbird-0.1.0.xpi"
             cr.write_bytes(b"stare-chromium")
+            ff.write_bytes(b"stary-firefox")
             tb.write_bytes(b"stary-thunderbird")
-            ff_dir.mkdir()
 
             orig_replace = os.replace
-            injected_foreign = False
+            interrupted = False
 
-            def racing_replace(src_p: str | os.PathLike[str], dst_p: str | os.PathLike[str]) -> None:
-                nonlocal injected_foreign
+            def interrupt_on_firefox(src_p: str | os.PathLike[str], dst_p: str | os.PathLike[str]) -> None:
+                nonlocal interrupted
+                if not interrupted and pathlib.Path(dst_p) == ff:
+                    interrupted = True
+                    raise KeyboardInterrupt()
                 orig_replace(src_p, dst_p)
-                if not injected_foreign and pathlib.Path(dst_p) == cr:
-                    injected_foreign = True
-                    foreign_tmp = out / "obcy.tmp"
-                    foreign_tmp.write_bytes(b"obcy-nowszy-zapis")
-                    orig_replace(foreign_tmp, cr)
 
-            with mock.patch.object(spakuj.os, "replace", side_effect=racing_replace):
-                with self.assertRaises(IsADirectoryError):
-                    spakuj.package_all(REPO, out)
+            with mock.patch.object(spakuj.os, "replace", side_effect=interrupt_on_firefox):
+                with self.assertRaises(KeyboardInterrupt):
+                    spakuj.package_all(REPO, out_int)
 
-            self.assertTrue(injected_foreign)
-            self.assertEqual(cr.read_bytes(), b"obcy-nowszy-zapis")
+            self.assertEqual(cr.read_bytes(), b"stare-chromium")
+            self.assertEqual(ff.read_bytes(), b"stary-firefox")
             self.assertEqual(tb.read_bytes(), b"stary-thunderbird")
-            self.assertTrue(ff_dir.is_dir())
-            self.assertEqual(sorted(p.name for p in out.iterdir()), sorted([cr.name, ff_dir.name, tb.name]))
+            self.assertEqual(sorted(p.name for p in out_int.iterdir()), sorted([cr.name, ff.name, tb.name]))
+
+            # B: błąd unlink pierwszego .tmp podczas rollbacku nie zatrzymuje przywracania kopii.
+            out_rb = root / "out-rb"
+            out_rb.mkdir()
+            cr_rb = out_rb / "asone-chromium-0.1.0.zip"
+            tb_rb = out_rb / "asone-thunderbird-0.1.0.xpi"
+            ff_dir = out_rb / "asone-firefox-0.1.0.xpi"
+            cr_rb.write_bytes(b"stare-chromium")
+            tb_rb.write_bytes(b"stary-thunderbird")
+            ff_dir.mkdir()
+
+            orig_unlink = pathlib.Path.unlink
+            pkg_unlinks = 0
+
+            def fail_first_tmp_unlink(path_self: pathlib.Path, missing_ok: bool = False) -> None:
+                nonlocal pkg_unlinks
+                if path_self.parent == out_rb and path_self.name.startswith(".asone-pkg-"):
+                    pkg_unlinks += 1
+                    if pkg_unlinks == 1:
+                        raise OSError("błąd usuwania tmp")
+                orig_unlink(path_self, missing_ok=missing_ok)
+
+            with mock.patch.object(pathlib.Path, "unlink", autospec=True, side_effect=fail_first_tmp_unlink):
+                with self.assertRaises(IsADirectoryError) as ctx:
+                    spakuj.package_all(REPO, out_rb)
+
+            self.assertEqual(cr_rb.read_bytes(), b"stare-chromium")
+            self.assertEqual(tb_rb.read_bytes(), b"stary-thunderbird")
+            self.assertIn("Błąd wycofywania publikacji", "\n".join(getattr(ctx.exception, "__notes__", [])))
+
+            # C: odzyskiwanie po przerwanej transakcji (.asone-txn-active) przy kolejnym starcie.
+            out_crash = root / "out-crash"
+            out_crash.mkdir()
+            (out_crash / spakuj.TXN_MARKER).write_bytes(b"")
+            (out_crash / f"{spakuj.BAK_PREFIX}asone-chromium-0.1.0.zip").write_bytes(b"sprzed-awarii")
+            (out_crash / "asone-chromium-0.1.0.zip").write_bytes(b"pol-publikacji")
+            (out_crash / f"{spakuj.NEW_PREFIX}asone-firefox-0.1.0.xpi").write_bytes(b"")
+            (out_crash / "asone-firefox-0.1.0.xpi").write_bytes(b"sierota")
+
+            spakuj._recover_interrupted_transaction(out_crash)
+            self.assertEqual((out_crash / "asone-chromium-0.1.0.zip").read_bytes(), b"sprzed-awarii")
+            self.assertFalse((out_crash / "asone-firefox-0.1.0.xpi").exists())
+            self.assertEqual([p.name for p in out_crash.iterdir()], ["asone-chromium-0.1.0.zip"])
 
     def test_backup_unlink_oserror_keeps_published_packages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
