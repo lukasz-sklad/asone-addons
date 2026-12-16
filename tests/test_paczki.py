@@ -57,6 +57,16 @@ class PackageTests(unittest.TestCase):
             os.environ.update(saved)
 
         self.addCleanup(restore)
+
+    def _init_git_addons_repo(self, repo: pathlib.Path) -> None:
+        shutil.copytree(REPO / "chrome-asone", repo / "chrome-asone")
+        shutil.copytree(REPO / "thunderbird-asone", repo / "thunderbird-asone")
+        git(repo, "init")
+        git(repo, "config", "user.name", "Test")
+        git(repo, "config", "user.email", "test@example.invalid")
+        git(repo, "add", ".")
+        git(repo, "commit", "-m", "init")
+
     def test_three_packages_reproducible_and_valid(self) -> None:
         with tempfile.TemporaryDirectory() as tmp1, tempfile.TemporaryDirectory() as tmp2:
             out1 = pathlib.Path(tmp1)
@@ -220,13 +230,79 @@ class PackageTests(unittest.TestCase):
     def test_rejects_differing_shared_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
-            repo = root / "repo"
-            shutil.copytree(REPO / "chrome-asone", repo / "chrome-asone")
-            shutil.copytree(REPO / "thunderbird-asone", repo / "thunderbird-asone")
-            (repo / "thunderbird-asone" / "pairing.js").write_text("// zmiana\n", encoding="utf-8")
+            git_repo = root / "git-repo"
+            self._init_git_addons_repo(git_repo)
+            (git_repo / "thunderbird-asone" / "pairing.js").write_text("// zmiana\n", encoding="utf-8")
+            git(git_repo, "add", "thunderbird-asone/pairing.js")
+            git(git_repo, "commit", "-m", "drift")
 
             with self.assertRaises(ValueError):
-                spakuj.package_all(repo, root / "out")
+                spakuj.package_all(git_repo, root / "out-git")
+
+            plain_repo = root / "plain-repo"
+            shutil.copytree(REPO / "chrome-asone", plain_repo / "chrome-asone")
+            shutil.copytree(REPO / "thunderbird-asone", plain_repo / "thunderbird-asone")
+            (plain_repo / "thunderbird-asone" / "pairing.js").write_text("// zmiana\n", encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                spakuj.package_all(plain_repo, root / "out-plain", only_thunderbird=True)
+
+    def test_requires_clean_committed_head_and_exact_allowlist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            plain_repo = root / "plain"
+            shutil.copytree(REPO / "chrome-asone", plain_repo / "chrome-asone")
+            shutil.copytree(REPO / "thunderbird-asone", plain_repo / "thunderbird-asone")
+
+            # Budowa sklepowych paczek bez .git jest odrzucana; tryb samego Thunderbirda działa na czystej kopii.
+            with self.assertRaises(ValueError):
+                spakuj.package_all(plain_repo, root / "out-store-plain")
+            tb_only = spakuj.package_all(plain_repo, root / "out-tb-plain", only_thunderbird=True)
+            self.assertEqual([p.name for p in tb_only], ["asone-thunderbird-0.1.0.xpi"])
+
+            # Nadmiarowy plik w kopii bez .git także przerywa pakowanie.
+            (plain_repo / "thunderbird-asone" / "nadmiarowy.js").write_text("// extra\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                spakuj.package_all(plain_repo, root / "out-tb-extra", only_thunderbird=True)
+
+            git_repo = root / "git"
+            self._init_git_addons_repo(git_repo)
+
+            # Niezatwierdzona zmiana w katalogu roboczym przerywa pakowanie.
+            bg = git_repo / "chrome-asone" / "background.js"
+            orig_bg = bg.read_text(encoding="utf-8")
+            bg.write_text(orig_bg + "\n// robocza zmiana\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                spakuj.package_all(git_repo, root / "out-dirty")
+            bg.write_text(orig_bg, encoding="utf-8")
+
+            # Zmiana dodana wyłącznie do indeksu (staged) także przerywa pakowanie.
+            extra = git_repo / "chrome-asone" / "nadmiarowy.js"
+            extra.write_text("// extra\n", encoding="utf-8")
+            git(git_repo, "add", "chrome-asone/nadmiarowy.js")
+            with self.assertRaises(ValueError):
+                spakuj.package_all(git_repo, root / "out-staged")
+
+            # Nadmiarowy plik zatwierdzony w HEAD zostaje odrzucony przez ścisłą listę plików.
+            git(git_repo, "commit", "-m", "add extra")
+            with self.assertRaises(ValueError):
+                spakuj.package_all(git_repo, root / "out-extra-head")
+
+    def test_rejects_shared_file_present_on_disk_but_missing_from_git_head(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            git_repo = root / "git"
+            self._init_git_addons_repo(git_repo)
+
+            # Usuwamy plik z indeksu i HEAD, pozostawiając identyczną kopię na dysku.
+            git(git_repo, "rm", "--cached", "thunderbird-asone/options.js")
+            git(git_repo, "commit", "-m", "untrack options.js")
+            self.assertTrue((git_repo / "thunderbird-asone" / "options.js").is_file())
+
+            with self.assertRaises(ValueError):
+                spakuj.package_all(git_repo, root / "out-all")
+            with self.assertRaises(ValueError):
+                spakuj.package_all(git_repo, root / "out-tb", only_thunderbird=True)
 
     def test_backup_unlink_oserror_keeps_published_packages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
