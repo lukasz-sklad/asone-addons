@@ -7,7 +7,9 @@ paczki dopasowane do wymagań walidatorów poszczególnych sklepów:
 tools/paczki/spakuj.sh
 ```
 
-Gotowe pliki trafiają do `.cache/paczki/` (poza gitem):
+Gotowe pliki trafiają do nowego podkatalogu uruchomienia `.cache/paczki/wydanie-<skrót-HEAD>-<id>/`
+(poza gitem, bez nadpisywania wcześniejszych wydań), a skrypt wypisuje dokładne ścieżki wszystkich
+trzech paczek:
 
 | Paczka | Sklep / przeglądarki | Różnica w `manifest.json` |
 |---|---|---|
@@ -22,8 +24,7 @@ działa bezpośrednio zarówno w przeglądarkach na Chromium, jak i w Firefoksie
 Paczki do sklepów (`tools/paczki/spakuj.sh`) budowane są wyłącznie z jednej przypiętej rewizji
 `HEAD` w repozytorium Git (niezależnie od ustawienia `core.autocrlf`), a pakowarka dodatkowo
 weryfikuje ścisłą listę dozwolonych plików obu dodatków, odwołania z manifestu i HTML oraz
-zgodność plików współdzielonych w gotowym archiwum; lokalna instalacja testowa
-`tools/thunderbird/spakuj.sh` (`--tylko-thunderbird`) pakuje bieżące drzewo robocze.
+zgodność plików współdzielonych w gotowym archiwum.
 
 Dodatkowe pliki wymagane przy zgłoszeniu:
 - Licencje: [LICENSE-MIT](../LICENSE-MIT) / [LICENSE-APACHE](../LICENSE-APACHE)
