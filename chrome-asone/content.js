@@ -32,12 +32,12 @@
       let urlEnd = i;
       while (urlEnd < len && !/\s/.test(text[urlEnd])) urlEnd += 1;
 
-      let rawUrl = text.slice(i, urlEnd);
+      // Cofanie od końca, nie /,+$/ – wyrażenie jest kwadratowe przy długim ciągu przecinków w środku adresu.
+      let trimmedEnd = urlEnd;
+      while (trimmedEnd > i && text[trimmedEnd - 1] === ",") trimmedEnd -= 1;
+      const endsWithComma = trimmedEnd < urlEnd;
+      const rawUrl = text.slice(i, trimmedEnd);
       i = urlEnd;
-      const endsWithComma = rawUrl.endsWith(",");
-      if (endsWithComma) {
-        rawUrl = rawUrl.replace(/,+$/, "");
-      }
 
       let descriptor = "";
       if (!endsWithComma) {
