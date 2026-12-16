@@ -55,7 +55,8 @@ Dotyczy obu dodatków z tego repozytorium:
     aż do restartu). Samo zatrzymanie mostka lub wyłączenie usługi
     (`systemctl --user disable --now asone-bridge.service`) bez zmiany `token` w `config.json`
     jedynie tymczasowo wstrzymuje odbiór na czas zatrzymania usługi (ponowne uruchomienie mostka
-    lub ponowna instalacja skryptem `install.sh` zachowuje dotychczasowy token z `config.json`).
+    lub ponowna instalacja skryptem `install.sh` przy tej samej lokalizacji konfiguracji
+    `XDG_CONFIG_HOME` / `~/.config` zachowuje dotychczasowy `token` z `config.json`).
     Osobno można wyczyścić pole tokenu w *Opcjach › Zaawansowane* i kliknąć **Zapisz**, aby
     nadpisać kopię w `storage.local` pustą wartością.
 - **Dane przechowywane lokalnie w przeglądarce / Thunderbirdzie:**
@@ -115,8 +116,9 @@ Applies to both add-ons in this repository:
     into memory at startup, the previous token stays valid until the bridge is restarted). Merely
     stopping `asone-bridge` or disabling its unit (`systemctl --user disable --now
     asone-bridge.service`) without rotating `token` in `config.json` only suspends access while the
-    service remains stopped (restarting the bridge or re-running `install.sh` preserves the existing
-    token in `config.json`). Separately, clearing the token field in *Options › Zaawansowane* and
+    service remains stopped (restarting the bridge or re-running `install.sh` with the same
+    `XDG_CONFIG_HOME` / `~/.config` configuration location preserves the existing token in
+    `config.json`). Separately, clearing the token field in *Options › Zaawansowane* and
     clicking **Zapisz** (Save) overwrites the local copy in `storage.local` with an empty token.
 - **Local extension storage only:**
   - `storage.local`: local loopback URL (`127.0.0.1` / `localhost`), token, and popup window size

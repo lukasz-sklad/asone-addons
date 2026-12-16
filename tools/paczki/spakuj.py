@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Pakuje dodatki AsOne do czystych paczek dla sklepów i instalacji z pliku.
+"""Pakuje dodatki AsOne do czystych paczek dla sklepów z zatwierdzonej rewizji HEAD.
 
-Tworzy powtarzalne archiwa ZIP/XPI (stała data i uprawnienia w nagłówkach ZIP):
-- asone-chromium-<wersja>.zip   (Chrome, Brave, Edge, Vivaldi, Opera, Chromium)
-- asone-firefox-<wersja>.xpi    (Firefox — addons.mozilla.org)
-- asone-thunderbird-<wersja>.xpi (Thunderbird — addons.thunderbird.net i z pliku)
+Każde uruchomienie tworzy nowy, niezmienny podkatalog wydanie-<skrót-HEAD>-<id>/ wewnątrz
+katalogu wyjściowego (domyślnie .cache/paczki/) z powtarzalnymi archiwami ZIP/XPI:
+- asone-chromium-<wersja>.zip    (Chrome, Brave, Edge, Vivaldi, Opera, Chromium)
+- asone-firefox-<wersja>.xpi     (Firefox — addons.mozilla.org)
+- asone-thunderbird-<wersja>.xpi (Thunderbird — addons.thunderbird.net)
 """
 
 from __future__ import annotations
 
 import argparse
-import contextlib
 import copy
 import html.parser
 import json
@@ -21,11 +21,6 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
-
-try:
-    import fcntl
-except ImportError:  # pragma: no cover - platformy bez fcntl (np. Windows)
-    fcntl = None  # type: ignore[assignment]
 
 ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 ZIP_FILE_MODE = 0o100644 << 16
@@ -287,13 +282,6 @@ def collect_git_commit_entries(repo: pathlib.Path, src: pathlib.Path, commit_oid
     return sorted(entries, key=lambda item: item[0])
 
 
-def collect_working_tree_entries(src: pathlib.Path) -> list[tuple[str, bytes]]:
-    candidates = list(src.rglob("*"))
-    _assert_no_symlinks(src, candidates)
-    files = sorted((p for p in candidates if should_include(p, src)), key=lambda p: p.relative_to(src).as_posix())
-    return [(p.relative_to(src).as_posix(), p.read_bytes()) for p in files]
-
-
 def collect_manifest_refs(manifest: dict) -> list[str]:
     refs: list[str] = []
 
@@ -338,25 +326,23 @@ def collect_manifest_refs(manifest: dict) -> list[str]:
 def write_deterministic_zip(
     src_name: str,
     entries: list[tuple[str, bytes]],
-    tmp_dest: pathlib.Path,
+    dest_path: pathlib.Path,
     final_name: str,
     manifest: dict,
     *,
     shared_bytes: dict[str, bytes],
-    check_expected_files: bool = True,
 ) -> pathlib.Path:
     entry_map = dict(entries)
     rel_names = set(entry_map)
 
-    if check_expected_files:
-        expected = EXPECTED_FILES.get(src_name)
-        if expected is not None:
-            missing = sorted(expected - rel_names)
-            extra = sorted(rel_names - expected)
-            if missing or extra:
-                raise ValueError(
-                    f"{final_name}: niezgodna lista plików dodatku (brakujące={missing}, nadmiarowe={extra})"
-                )
+    expected = EXPECTED_FILES.get(src_name)
+    if expected is not None:
+        missing = sorted(expected - rel_names)
+        extra = sorted(rel_names - expected)
+        if missing or extra:
+            raise ValueError(
+                f"{final_name}: niezgodna lista plików dodatku (brakujące={missing}, nadmiarowe={extra})"
+            )
 
     for ref in collect_manifest_refs(manifest):
         if ref not in rel_names:
@@ -375,13 +361,13 @@ def write_deterministic_zip(
             raise ValueError(f"{final_name}: niezgodna zawartość wspólnego pliku '{shared_rel}'")
 
     manifest_bytes = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
-    with zipfile.ZipFile(tmp_dest, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(dest_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for rel, data in entries:
             info = zipfile.ZipInfo(filename=rel, date_time=ZIP_DATE)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = ZIP_FILE_MODE
             zf.writestr(info, manifest_bytes if rel == "manifest.json" else data)
-    return tmp_dest
+    return dest_path
 
 
 def build_chromium_manifest(base: dict) -> dict:
@@ -438,246 +424,64 @@ SHARED_FILES = (
 )
 
 
-def validate_working_tree_shared_files(repo: pathlib.Path) -> dict[str, bytes]:
-    browser_dir = repo / "chrome-asone"
-    tb_dir = repo / "thunderbird-asone"
-    if not browser_dir.is_dir() or not tb_dir.is_dir():
-        return {}
-    _assert_no_symlinks(browser_dir, [browser_dir / rel for rel in SHARED_FILES])
-    _assert_no_symlinks(tb_dir, [tb_dir / rel for rel in SHARED_FILES])
+def package_all(repo: pathlib.Path, out_dir: pathlib.Path) -> list[pathlib.Path]:
+    validate_out_dir(repo, out_dir)
+    if not (repo / ".git").exists():
+        raise ValueError("Budowanie paczek do sklepów wymaga repozytorium Git z zatwierdzoną rewizją HEAD")
+
+    commit_oid = _resolve_head_commit(repo)
+    _assert_clean_git_commit(
+        repo,
+        commit_oid,
+        ["chrome-asone", "thunderbird-asone"],
+        "Źródła dodatków zawierają niezatwierdzone zmiany względem HEAD",
+    )
+    browser_entries = collect_git_commit_entries(repo, repo / "chrome-asone", commit_oid)
+    tb_entries = collect_git_commit_entries(repo, repo / "thunderbird-asone", commit_oid)
+    browser_map = dict(browser_entries)
+    tb_map = dict(tb_entries)
 
     shared_bytes: dict[str, bytes] = {}
     for rel in SHARED_FILES:
-        src = browser_dir / rel
-        dst = tb_dir / rel
-        if not src.is_file() or not dst.is_file():
-            raise ValueError(f"Brak pliku wspólnego obu dodatków: {rel}")
-        src_data = src.read_bytes()
-        if src_data != dst.read_bytes():
+        if rel not in browser_map or rel not in tb_map:
+            raise ValueError(f"Brak pliku wspólnego obu dodatków w rewizji HEAD: {rel}")
+        if browser_map[rel] != tb_map[rel]:
             raise ValueError(f"Różni się wspólny plik dodatków: thunderbird-asone/{rel}")
-        shared_bytes[rel] = src_data
-    return shared_bytes
+        shared_bytes[rel] = browser_map[rel]
 
+    if "manifest.json" not in browser_map or "manifest.json" not in tb_map:
+        raise ValueError("Brak manifest.json w zatwierdzonej rewizji HEAD")
+    browser_manifest = json.loads(browser_map["manifest.json"].decode("utf-8"))
+    tb_manifest = json.loads(tb_map["manifest.json"].decode("utf-8"))
+    version = browser_manifest["version"]
+    tb_version = tb_manifest["version"]
+    build_jobs = [
+        ("chrome-asone", browser_entries, f"asone-chromium-{version}.zip", build_chromium_manifest(browser_manifest)),
+        ("chrome-asone", browser_entries, f"asone-firefox-{version}.xpi", build_firefox_manifest(browser_manifest)),
+        ("thunderbird-asone", tb_entries, f"asone-thunderbird-{tb_version}.xpi", build_thunderbird_manifest(tb_manifest)),
+    ]
 
-TXN_MARKER = ".asone-txn-active"
-BAK_PREFIX = ".asone-bak-"
-BAK_COPY_PREFIX = ".asone-bakcopy-"
-NEW_PREFIX = ".asone-new-"
-TMP_PREFIX = ".asone-pkg-"
-
-
-@contextlib.contextmanager
-def _lock_out_dir(out_dir: pathlib.Path):
-    # Blokada na deskryptorze katalogu nie zostawia dodatkowych plików .lock w katalogu docelowym.
-    if fcntl is None:
-        yield
-        return
-    dir_fd = os.open(out_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-    try:
-        fcntl.flock(dir_fd, fcntl.LOCK_EX)
-        yield
-    finally:
-        try:
-            fcntl.flock(dir_fd, fcntl.LOCK_UN)
-        finally:
-            os.close(dir_fd)
-
-
-def _create_backup(final_path: pathlib.Path, bak_path: pathlib.Path) -> None:
-    if os.path.lexists(bak_path):
-        bak_path.unlink(missing_ok=True)
-    if not final_path.is_symlink():
-        try:
-            os.link(final_path, bak_path)
-            return
-        except OSError:
-            pass
-    fd_copy, copy_name = tempfile.mkstemp(prefix=BAK_COPY_PREFIX, suffix=".tmp", dir=bak_path.parent)
-    os.close(fd_copy)
-    tmp_copy_path = pathlib.Path(copy_name)
-    try:
-        tmp_copy_path.unlink(missing_ok=True)
-        shutil.copy2(final_path, tmp_copy_path, follow_symlinks=False)
-        os.replace(tmp_copy_path, bak_path)
-    except BaseException:
-        try:
-            tmp_copy_path.unlink(missing_ok=True)
-        except OSError:
-            pass
-        raise
-
-
-def _recover_interrupted_transaction(out_dir: pathlib.Path) -> None:
-    txn_path = out_dir / TXN_MARKER
-    if os.path.lexists(txn_path):
-        for entry in list(out_dir.iterdir()):
-            if entry.name.startswith(BAK_PREFIX):
-                orig_name = entry.name[len(BAK_PREFIX) :]
-                if orig_name:
-                    os.replace(entry, out_dir / orig_name)
-            elif entry.name.startswith(NEW_PREFIX):
-                orig_name = entry.name[len(NEW_PREFIX) :]
-                if orig_name:
-                    target = out_dir / orig_name
-                    if os.path.lexists(target) and not (target.is_dir() and not target.is_symlink()):
-                        target.unlink(missing_ok=True)
-                entry.unlink(missing_ok=True)
-        txn_path.unlink(missing_ok=True)
-
-    for entry in list(out_dir.iterdir()):
-        if entry.name.startswith((TMP_PREFIX, BAK_PREFIX, BAK_COPY_PREFIX, NEW_PREFIX)):
-            if not (entry.is_dir() and not entry.is_symlink()):
-                try:
-                    entry.unlink(missing_ok=True)
-                except OSError:
-                    pass
-
-
-def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: bool = False) -> list[pathlib.Path]:
-    validate_out_dir(repo, out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    with _lock_out_dir(out_dir):
-        _recover_interrupted_transaction(out_dir)
-
-        commit_oid: str | None = None
-        build_jobs: list[tuple[str, list[tuple[str, bytes]], str, dict]] = []
-        if not only_thunderbird:
-            if not (repo / ".git").exists():
-                raise ValueError("Budowanie paczek do sklepów wymaga repozytorium Git z zatwierdzoną rewizją HEAD")
-            commit_oid = _resolve_head_commit(repo)
-            _assert_clean_git_commit(
-                repo,
-                commit_oid,
-                ["chrome-asone", "thunderbird-asone"],
-                "Źródła dodatków zawierają niezatwierdzone zmiany względem HEAD",
-            )
-            browser_entries = collect_git_commit_entries(repo, repo / "chrome-asone", commit_oid)
-            tb_entries = collect_git_commit_entries(repo, repo / "thunderbird-asone", commit_oid)
-            browser_map = dict(browser_entries)
-            tb_map = dict(tb_entries)
-
-            shared_bytes: dict[str, bytes] = {}
-            for rel in SHARED_FILES:
-                if rel not in browser_map or rel not in tb_map:
-                    raise ValueError(f"Brak pliku wspólnego obu dodatków w rewizji HEAD: {rel}")
-                if browser_map[rel] != tb_map[rel]:
-                    raise ValueError(f"Różni się wspólny plik dodatków: thunderbird-asone/{rel}")
-                shared_bytes[rel] = browser_map[rel]
-
-            if "manifest.json" not in browser_map or "manifest.json" not in tb_map:
-                raise ValueError("Brak manifest.json w zatwierdzonej rewizji HEAD")
-            browser_manifest = json.loads(browser_map["manifest.json"].decode("utf-8"))
-            tb_manifest = json.loads(tb_map["manifest.json"].decode("utf-8"))
-            version = browser_manifest["version"]
-            tb_version = tb_manifest["version"]
-            build_jobs.extend([
-                ("chrome-asone", browser_entries, f"asone-chromium-{version}.zip", build_chromium_manifest(browser_manifest)),
-                ("chrome-asone", browser_entries, f"asone-firefox-{version}.xpi", build_firefox_manifest(browser_manifest)),
-                ("thunderbird-asone", tb_entries, f"asone-thunderbird-{tb_version}.xpi", build_thunderbird_manifest(tb_manifest)),
-            ])
-        else:
-            shared_bytes = validate_working_tree_shared_files(repo)
-            tb_entries = collect_working_tree_entries(repo / "thunderbird-asone")
-            tb_map = dict(tb_entries)
-            if "manifest.json" not in tb_map:
-                raise ValueError("Brak manifest.json w thunderbird-asone")
-            tb_manifest = json.loads(tb_map["manifest.json"].decode("utf-8"))
-            tb_version = tb_manifest["version"]
-            build_jobs.append(
-                ("thunderbird-asone", tb_entries, f"asone-thunderbird-{tb_version}.xpi", build_thunderbird_manifest(tb_manifest))
-            )
-
-        staged: list[tuple[pathlib.Path, pathlib.Path]] = []
-        backups: list[tuple[pathlib.Path, pathlib.Path]] = []
-        placed_new: list[tuple[pathlib.Path, pathlib.Path]] = []
-        txn_path: pathlib.Path | None = None
-        published = False
-        try:
-            for src_name, entries, final_name, manifest_variant in build_jobs:
-                fd, tmp_name = tempfile.mkstemp(prefix=TMP_PREFIX, suffix=".tmp", dir=out_dir)
-                os.close(fd)
-                tmp_path = pathlib.Path(tmp_name)
-                staged.append((tmp_path, out_dir / final_name))
+    run_dir = pathlib.Path(tempfile.mkdtemp(prefix=f"wydanie-{commit_oid[:12]}-", dir=out_dir))
+    try:
+        built: list[pathlib.Path] = []
+        for src_name, entries, final_name, manifest_variant in build_jobs:
+            built.append(
                 write_deterministic_zip(
                     src_name,
                     entries,
-                    tmp_path,
+                    run_dir / final_name,
                     final_name,
                     manifest_variant,
                     shared_bytes=shared_bytes,
-                    check_expected_files=not only_thunderbird,
                 )
-
-            if commit_oid is not None and _resolve_head_commit(repo) != commit_oid:
-                raise ValueError("Rewizja HEAD zmieniła się w trakcie budowania paczek")
-
-            txn_path = out_dir / TXN_MARKER
-            txn_path.write_bytes(b"")
-
-            for tmp_path, final_path in staged:
-                if os.path.lexists(final_path):
-                    if final_path.is_dir() and not final_path.is_symlink():
-                        raise IsADirectoryError(f"Ścieżka docelowa jest katalogiem: {final_path}")
-                    bak_path = out_dir / f"{BAK_PREFIX}{final_path.name}"
-                    backups.append((final_path, bak_path))
-                    _create_backup(final_path, bak_path)
-                    os.replace(tmp_path, final_path)
-                else:
-                    marker_path = out_dir / f"{NEW_PREFIX}{final_path.name}"
-                    placed_new.append((final_path, marker_path))
-                    marker_path.write_bytes(b"")
-                    os.replace(tmp_path, final_path)
-
-            txn_path.unlink(missing_ok=True)
-            published = True
-            return [final_path for _, final_path in staged]
-        except BaseException as exc:
-            rollback_errors: list[OSError] = []
-            for tmp_path, _ in staged:
-                try:
-                    tmp_path.unlink(missing_ok=True)
-                except OSError as rb_err:
-                    rollback_errors.append(rb_err)
-            for new_path, marker_path in reversed(placed_new):
-                try:
-                    new_path.unlink(missing_ok=True)
-                except OSError as rb_err:
-                    rollback_errors.append(rb_err)
-                try:
-                    marker_path.unlink(missing_ok=True)
-                except OSError as rb_err:
-                    rollback_errors.append(rb_err)
-            for orig_path, bak_path in reversed(backups):
-                try:
-                    if os.path.lexists(bak_path):
-                        os.replace(bak_path, orig_path)
-                        # Jeśli orig_path i bak_path były twardymi dowiązaniami do tego samego pliku
-                        # (przerwanie przed os.replace(tmp_path, orig_path)), POSIX rename nie usuwa bak_path.
-                        if os.path.lexists(bak_path):
-                            bak_path.unlink(missing_ok=True)
-                except OSError as rb_err:
-                    rollback_errors.append(rb_err)
-            if txn_path is not None and not rollback_errors:
-                try:
-                    txn_path.unlink(missing_ok=True)
-                except OSError as rb_err:
-                    rollback_errors.append(rb_err)
-            for rb_err in rollback_errors:
-                exc.add_note(f"Błąd wycofywania publikacji: {rb_err}")
-            raise
-        finally:
-            # Sprzątanie kopii zapasowych po zakończeniu transakcji — błąd unlink nie cofa opublikowanego zestawu.
-            if published:
-                for _, marker_path in placed_new:
-                    try:
-                        marker_path.unlink(missing_ok=True)
-                    except OSError:
-                        pass
-                for _, bak_path in backups:
-                    try:
-                        bak_path.unlink(missing_ok=True)
-                    except OSError:
-                        pass
+            )
+        if _resolve_head_commit(repo) != commit_oid:
+            raise ValueError("Rewizja HEAD zmieniła się w trakcie budowania paczek")
+        return built
+    except BaseException:
+        shutil.rmtree(run_dir, ignore_errors=True)
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -685,15 +489,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Buduje paczki dodatków AsOne dla sklepów.")
     parser.add_argument("repo", nargs="?", type=pathlib.Path, default=default_repo, help="Katalog repozytorium")
     parser.add_argument("out_dir", nargs="?", type=pathlib.Path, default=None, help="Katalog wyjściowy paczek")
-    parser.add_argument(
-        "--tylko-thunderbird",
-        action="store_true",
-        help="Tworzy wyłącznie paczkę dla Thunderbirda (.xpi)",
-    )
     args = parser.parse_args(argv)
     repo = args.repo.resolve()
     out_dir = (args.out_dir if args.out_dir is not None else repo / ".cache" / "paczki").resolve()
-    for path in package_all(repo, out_dir, only_thunderbird=args.tylko_thunderbird):
+    for path in package_all(repo, out_dir):
         print(path)
     return 0
 
