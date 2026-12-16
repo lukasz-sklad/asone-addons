@@ -12,13 +12,17 @@ from __future__ import annotations
 
 import argparse
 import copy
+import errno
 import html.parser
 import json
 import os
 import pathlib
 import posixpath
+import re
+import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 
@@ -370,8 +374,23 @@ def write_deterministic_zip(
     return dest_path
 
 
+CHROMIUM_VERSION_RE = re.compile(r"^(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){0,3}$")
+
+
+def validate_chromium_version(raw_version: object) -> str:
+    if not isinstance(raw_version, str) or not CHROMIUM_VERSION_RE.fullmatch(raw_version):
+        raise ValueError(
+            f"Chromium: nieprawidłowe pole version {raw_version!r} (wymagane 1–4 członów liczbowych 0..65535 "
+            "rozdzielonych kropkami; dopiski typu beta umieszczaj w version_name)"
+        )
+    if any(int(part) > 65535 for part in raw_version.split(".")):
+        raise ValueError(f"Chromium: człon wersji poza zakresem 0..65535: {raw_version!r}")
+    return raw_version
+
+
 def build_chromium_manifest(base: dict) -> dict:
     manifest = copy.deepcopy(base)
+    validate_chromium_version(manifest.get("version"))
     bg = manifest.get("background")
     if isinstance(bg, dict):
         bg.pop("scripts", None)
@@ -453,7 +472,7 @@ def package_all(repo: pathlib.Path, out_dir: pathlib.Path) -> list[pathlib.Path]
         raise ValueError("Brak manifest.json w zatwierdzonej rewizji HEAD")
     browser_manifest = json.loads(browser_map["manifest.json"].decode("utf-8"))
     tb_manifest = json.loads(tb_map["manifest.json"].decode("utf-8"))
-    version = browser_manifest["version"]
+    version = validate_chromium_version(browser_manifest.get("version"))
     tb_version = tb_manifest["version"]
     build_jobs = [
         ("chrome-asone", browser_entries, f"asone-chromium-{version}.zip", build_chromium_manifest(browser_manifest)),
@@ -462,25 +481,47 @@ def package_all(repo: pathlib.Path, out_dir: pathlib.Path) -> list[pathlib.Path]
     ]
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    run_dir = pathlib.Path(tempfile.mkdtemp(prefix=f"wydanie-{commit_oid[:12]}-", dir=out_dir))
+    stage_dir = pathlib.Path(tempfile.mkdtemp(prefix=f".robocze-{commit_oid[:12]}-", dir=out_dir))
+    run_dir: pathlib.Path | None = None
     try:
-        built: list[pathlib.Path] = []
         for src_name, entries, final_name, manifest_variant in build_jobs:
-            built.append(
-                write_deterministic_zip(
-                    src_name,
-                    entries,
-                    run_dir / final_name,
-                    final_name,
-                    manifest_variant,
-                    shared_bytes=shared_bytes,
-                )
+            write_deterministic_zip(
+                src_name,
+                entries,
+                stage_dir / final_name,
+                final_name,
+                manifest_variant,
+                shared_bytes=shared_bytes,
             )
         if _resolve_head_commit(repo) != commit_oid:
             raise ValueError("Rewizja HEAD zmieniła się w trakcie budowania paczek")
-        return built
-    except BaseException:
-        shutil.rmtree(run_dir, ignore_errors=True)
+        for _ in range(64):
+            candidate = out_dir / f"wydanie-{commit_oid[:12]}-{secrets.token_hex(4)}"
+            if os.path.lexists(candidate):
+                continue
+            try:
+                os.rename(stage_dir, candidate)
+                run_dir = candidate
+                break
+            except FileExistsError:
+                continue
+            except OSError as err:
+                if err.errno in (errno.EEXIST, errno.ENOTEMPTY):
+                    continue
+                raise
+        if run_dir is None:
+            raise RuntimeError("Nie udało się utworzyć unikalnego katalogu wydania")
+        return [run_dir / final_name for _, _, final_name, _ in build_jobs]
+    except BaseException as exc:
+        if run_dir is None and os.path.lexists(stage_dir):
+            try:
+                shutil.rmtree(stage_dir)
+            except OSError as cleanup_err:
+                msg = f"Nie udało się usunąć katalogu roboczego '{stage_dir}': {cleanup_err}"
+                if hasattr(exc, "add_note"):
+                    exc.add_note(msg)
+                else:
+                    print(msg, file=sys.stderr)
         raise
 
 
