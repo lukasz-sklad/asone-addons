@@ -39,15 +39,18 @@ Dotyczy obu dodatków z tego repozytorium:
     z AsOne** w Opcjach dodatku i zatwierdza połączenie przyciskiem **Zezwól** w oknie programu
     AsOne. Wydany token dotyczy wyłącznie tego jednego dodatku. Dostęp cofa się w programie AsOne
     w *Preferencje › Dodatki przeglądarki › Usuń*, co od razu odcina dodatek po stronie odbiornika;
-    osobno użytkownik może lokalnie nadpisać lub wyczyścić pole tokenu w Opcjach dodatku (ta
-    czynność zapisuje wyłącznie pusty token w lokalnym `storage.local` przeglądarki i nie
-    powiadamia programu AsOne).
+    osobno użytkownik może lokalnie nadpisać lub wyczyścić pole tokenu w *Opcjach › Zaawansowane*
+    i kliknąć **Zapisz** (dopiero kliknięcie **Zapisz** zapisuje pusty token w lokalnym
+    `storage.local` przeglądarki lub Thunderbirda i nie powiadamia programu AsOne).
   - **Konfiguracja ręczna w Opcjach › Zaawansowane (AsOne 0.1.37 lub mostek `asone-bridge`):**
     zamiast parowania z przyciskiem *Zezwól* dodatek może korzystać ze wspólnego tokenu skopiowanego
     ręcznie z ustawień AsOne 0.1.37 albo z pliku konfiguracji mostka `~/.config/asone-bridge/config.json`
     (bez osobnego tokenu dla każdego dodatku). Dostęp po stronie odbiornika cofa się przez
-    usunięcie wpisu *Token wklejony ręcznie* w AsOne albo zmianę tokenu / zatrzymanie mostka
-    `asone-bridge`; osobno można wyczyścić lokalnie zapisany token w Opcjach dodatku.
+    usunięcie wpisu *Token wklejony ręcznie* w AsOne albo — w przypadku mostka `asone-bridge` —
+    przez zatrzymanie mostka bądź zmianę wartości `token` w `config.json` **i restart mostka
+    `asone-bridge`** (mostek wczytuje token do pamięci przy uruchomieniu, więc dotychczasowy token
+    pozostaje ważny aż do restartu). Osobno można wyczyścić pole tokenu w *Opcjach › Zaawansowane*
+    i kliknąć **Zapisz**, aby nadpisać kopię w `storage.local` pustą wartością.
 - **Dane przechowywane lokalnie w przeglądarce / Thunderbirdzie:**
   - `storage.local`: lokalny adres odbiornika/mostka (`127.0.0.1` / `localhost`), token oraz
     ostatnio użyty rozmiar okienka dodatku (`popupSize`).
@@ -91,14 +94,17 @@ Applies to both add-ons in this repository:
   - **Pairing with AsOne (0.1.38+):** clicking **Połącz z AsOne** and confirming **Zezwól** inside
     the local AsOne window issues a per-extension token. Revoking access happens in AsOne under
     *Preferencje › Dodatki przeglądarki › Usuń*, which immediately invalidates the token on the
-    receiver; clearing the token field in extension Options is a separate local action that only
-    stores an empty value in `storage.local` without notifying AsOne.
+    receiver; clearing the token field in *Options › Zaawansowane* and clicking **Zapisz** (Save) is
+    a separate local action that stores an empty value in `storage.local` only after saving, without
+    notifying AsOne.
   - **Manual token in Options › Zaawansowane (AsOne 0.1.37 or `asone-bridge`):** instead of the
     interactive *Zezwól* prompt, users may manually paste the shared token from AsOne 0.1.37 or
     `~/.config/asone-bridge/config.json` (no per-extension token is issued). Revoke access on the
-    receiver by removing the manual token entry in AsOne (or rotating the token / stopping
-    `asone-bridge`); the locally stored copy in extension Options can separately be cleared in
-    `storage.local`.
+    receiver by removing the manual token entry in AsOne, or for `asone-bridge` by stopping the
+    bridge or changing `token` in `config.json` **and restarting `asone-bridge`** (since
+    `asone-bridge` loads the token into memory at startup, the previous token stays valid until the
+    bridge is restarted). Separately, clearing the token field in *Options › Zaawansowane* and
+    clicking **Zapisz** (Save) overwrites the local copy in `storage.local` with an empty token.
 - **Local extension storage only:**
   - `storage.local`: local loopback URL (`127.0.0.1` / `localhost`), token, and popup window size
     (`popupSize`).
