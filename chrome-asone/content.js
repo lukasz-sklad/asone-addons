@@ -27,18 +27,16 @@
       while (i < len && /[\s,]/.test(text[i])) i += 1;
       if (i >= len) break;
 
+      // Jak w przeglądarce: adres kończy odstęp, a nie przecinek – ten bywa w samym adresie (…/c_fill,w_690,h_690/…,
+      // data:…). Przecinki na końcu adresu oddzielają następny.
       let urlEnd = i;
-      if (text.slice(i, i + 5).toLowerCase() === "data:") {
-        while (urlEnd < len && !/\s/.test(text[urlEnd])) urlEnd += 1;
-      } else {
-        while (urlEnd < len && !/[\s,]/.test(text[urlEnd])) urlEnd += 1;
-      }
+      while (urlEnd < len && !/\s/.test(text[urlEnd])) urlEnd += 1;
 
       let rawUrl = text.slice(i, urlEnd);
       i = urlEnd;
       const endsWithComma = rawUrl.endsWith(",");
       if (endsWithComma) {
-        rawUrl = rawUrl.slice(0, -1);
+        rawUrl = rawUrl.replace(/,+$/, "");
       }
 
       let descriptor = "";

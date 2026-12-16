@@ -67,6 +67,14 @@ RESTORE_DATA_SCRIPTS = """() => {
     box.replaceWith(s);
   }
 }"""
+# W zrzucie MHTML przeglądarka blokuje skrypty strony, a z nimi funkcje przekazane do `forEach` adresu („callback is no
+# longer runnable”). Iteratory działają, więc tylko w zrzucie `forEach` idzie przez nie. Dodatek używa `forEach`, bo
+# w Firefoksie jest odwrotnie.
+FOREACH_IN_SNAPSHOT = """() => {
+  URLSearchParams.prototype.forEach = function (callback, self) {
+    for (const [key, value] of [...this]) callback.call(self, value, key, this);
+  };
+}"""
 # Bez nakładek przykrywających stronę: zgód na pliki cookie (też w shadow DOM – w zrzucie tracą style i rozpychają
 # stronę) i widocznych okienek `fixed` na ćwierć ekranu. Ukryte (np. powiększenie galerii) i `sticky` (przyklejona
 # kolumna galerii) zostają. W prawdziwej przeglądarce zgoda jest zwykle już kliknięta.
@@ -213,6 +221,7 @@ def check(browser, name: str, url: str, live: bool) -> dict:
             page.goto(snapshot.as_uri(), wait_until="load", timeout=30_000)
             page.evaluate(RESTORE_DATA_SCRIPTS)
             page.wait_for_timeout(1000)  # animacje wejścia (np. zdjęcia z przezroczystości)
+            page.evaluate(FOREACH_IN_SNAPSHOT)
             # Te same pliki i w tej samej kolejności co popup.js (chrome.scripting.executeScript).
             for script in ("image_variants.js", "gallery.js"):
                 page.evaluate((ADDON / script).read_text(encoding="utf-8"))
