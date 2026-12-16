@@ -17,6 +17,7 @@ import json
 import os
 import pathlib
 import posixpath
+import shutil
 import subprocess
 import tempfile
 import zipfile
@@ -44,6 +45,7 @@ GIT_REPO_ENV_VARS = frozenset({
 def clean_git_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     """Zwraca kopię os.environ pozbawioną zmiennych przekierowujących repozytorium Git."""
     env = {k: v for k, v in os.environ.items() if k not in GIT_REPO_ENV_VARS}
+    env["GIT_NO_REPLACE_OBJECTS"] = "1"
     if extra:
         env.update(extra)
     return env
@@ -341,18 +343,20 @@ def write_deterministic_zip(
     manifest: dict,
     *,
     shared_bytes: dict[str, bytes],
+    check_expected_files: bool = True,
 ) -> pathlib.Path:
     entry_map = dict(entries)
     rel_names = set(entry_map)
 
-    expected = EXPECTED_FILES.get(src_name)
-    if expected is not None:
-        missing = sorted(expected - rel_names)
-        extra = sorted(rel_names - expected)
-        if missing or extra:
-            raise ValueError(
-                f"{final_name}: niezgodna lista plików dodatku (brakujące={missing}, nadmiarowe={extra})"
-            )
+    if check_expected_files:
+        expected = EXPECTED_FILES.get(src_name)
+        if expected is not None:
+            missing = sorted(expected - rel_names)
+            extra = sorted(rel_names - expected)
+            if missing or extra:
+                raise ValueError(
+                    f"{final_name}: niezgodna lista plików dodatku (brakujące={missing}, nadmiarowe={extra})"
+                )
 
     for ref in collect_manifest_refs(manifest):
         if ref not in rel_names:
@@ -455,34 +459,86 @@ def validate_working_tree_shared_files(repo: pathlib.Path) -> dict[str, bytes]:
     return shared_bytes
 
 
+TXN_MARKER = ".asone-txn-active"
+BAK_PREFIX = ".asone-bak-"
+BAK_COPY_PREFIX = ".asone-bakcopy-"
+NEW_PREFIX = ".asone-new-"
+TMP_PREFIX = ".asone-pkg-"
+
+
 @contextlib.contextmanager
 def _lock_out_dir(out_dir: pathlib.Path):
     # Blokada na deskryptorze katalogu nie zostawia dodatkowych plików .lock w katalogu docelowym.
+    if fcntl is None:
+        yield
+        return
     dir_fd = os.open(out_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
     try:
-        if fcntl is not None:
-            fcntl.flock(dir_fd, fcntl.LOCK_EX)
+        fcntl.flock(dir_fd, fcntl.LOCK_EX)
         yield
     finally:
         try:
-            if fcntl is not None:
-                fcntl.flock(dir_fd, fcntl.LOCK_UN)
+            fcntl.flock(dir_fd, fcntl.LOCK_UN)
         finally:
             os.close(dir_fd)
 
 
-def _file_id(path: pathlib.Path) -> tuple[int, int] | None:
+def _create_backup(final_path: pathlib.Path, bak_path: pathlib.Path) -> None:
+    if os.path.lexists(bak_path):
+        bak_path.unlink(missing_ok=True)
+    if not final_path.is_symlink():
+        try:
+            os.link(final_path, bak_path)
+            return
+        except OSError:
+            pass
+    fd_copy, copy_name = tempfile.mkstemp(prefix=BAK_COPY_PREFIX, suffix=".tmp", dir=bak_path.parent)
+    os.close(fd_copy)
+    tmp_copy_path = pathlib.Path(copy_name)
     try:
-        st = os.lstat(path)
-        return (st.st_dev, st.st_ino)
-    except OSError:
-        return None
+        tmp_copy_path.unlink(missing_ok=True)
+        shutil.copy2(final_path, tmp_copy_path, follow_symlinks=False)
+        os.replace(tmp_copy_path, bak_path)
+    except BaseException:
+        try:
+            tmp_copy_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def _recover_interrupted_transaction(out_dir: pathlib.Path) -> None:
+    txn_path = out_dir / TXN_MARKER
+    if os.path.lexists(txn_path):
+        for entry in list(out_dir.iterdir()):
+            if entry.name.startswith(BAK_PREFIX):
+                orig_name = entry.name[len(BAK_PREFIX) :]
+                if orig_name:
+                    os.replace(entry, out_dir / orig_name)
+            elif entry.name.startswith(NEW_PREFIX):
+                orig_name = entry.name[len(NEW_PREFIX) :]
+                if orig_name:
+                    target = out_dir / orig_name
+                    if os.path.lexists(target) and not (target.is_dir() and not target.is_symlink()):
+                        target.unlink(missing_ok=True)
+                entry.unlink(missing_ok=True)
+        txn_path.unlink(missing_ok=True)
+
+    for entry in list(out_dir.iterdir()):
+        if entry.name.startswith((TMP_PREFIX, BAK_PREFIX, BAK_COPY_PREFIX, NEW_PREFIX)):
+            if not (entry.is_dir() and not entry.is_symlink()):
+                try:
+                    entry.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
 
 def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: bool = False) -> list[pathlib.Path]:
     validate_out_dir(repo, out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     with _lock_out_dir(out_dir):
+        _recover_interrupted_transaction(out_dir)
+
         commit_oid: str | None = None
         build_jobs: list[tuple[str, list[tuple[str, bytes]], str, dict]] = []
         if not only_thunderbird:
@@ -532,12 +588,13 @@ def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: boo
             )
 
         staged: list[tuple[pathlib.Path, pathlib.Path]] = []
-        backups: list[tuple[pathlib.Path, pathlib.Path, tuple[int, int] | None]] = []
-        placed_new: list[tuple[pathlib.Path, tuple[int, int] | None]] = []
+        backups: list[tuple[pathlib.Path, pathlib.Path]] = []
+        placed_new: list[tuple[pathlib.Path, pathlib.Path]] = []
+        txn_path: pathlib.Path | None = None
         published = False
         try:
             for src_name, entries, final_name, manifest_variant in build_jobs:
-                fd, tmp_name = tempfile.mkstemp(prefix=".asone-pkg-", suffix=".tmp", dir=out_dir)
+                fd, tmp_name = tempfile.mkstemp(prefix=TMP_PREFIX, suffix=".tmp", dir=out_dir)
                 os.close(fd)
                 tmp_path = pathlib.Path(tmp_name)
                 staged.append((tmp_path, out_dir / final_name))
@@ -548,45 +605,75 @@ def package_all(repo: pathlib.Path, out_dir: pathlib.Path, only_thunderbird: boo
                     final_name,
                     manifest_variant,
                     shared_bytes=shared_bytes,
+                    check_expected_files=not only_thunderbird,
                 )
 
             if commit_oid is not None and _resolve_head_commit(repo) != commit_oid:
                 raise ValueError("Rewizja HEAD zmieniła się w trakcie budowania paczek")
 
+            txn_path = out_dir / TXN_MARKER
+            txn_path.write_bytes(b"")
+
             for tmp_path, final_path in staged:
-                placed_id = _file_id(tmp_path)
                 if os.path.lexists(final_path):
                     if final_path.is_dir() and not final_path.is_symlink():
                         raise IsADirectoryError(f"Ścieżka docelowa jest katalogiem: {final_path}")
-                    fd_bak, bak_name = tempfile.mkstemp(prefix=".asone-bak-", suffix=".tmp", dir=out_dir)
-                    os.close(fd_bak)
-                    bak_path = pathlib.Path(bak_name)
-                    os.replace(final_path, bak_path)
-                    backups.append((final_path, bak_path, placed_id))
+                    bak_path = out_dir / f"{BAK_PREFIX}{final_path.name}"
+                    backups.append((final_path, bak_path))
+                    _create_backup(final_path, bak_path)
                     os.replace(tmp_path, final_path)
                 else:
+                    marker_path = out_dir / f"{NEW_PREFIX}{final_path.name}"
+                    placed_new.append((final_path, marker_path))
+                    marker_path.write_bytes(b"")
                     os.replace(tmp_path, final_path)
-                    placed_new.append((final_path, placed_id))
 
+            txn_path.unlink(missing_ok=True)
             published = True
             return [final_path for _, final_path in staged]
-        except Exception:
+        except BaseException as exc:
+            rollback_errors: list[OSError] = []
             for tmp_path, _ in staged:
-                tmp_path.unlink(missing_ok=True)
-            for new_path, placed_id in placed_new:
-                if placed_id is not None and _file_id(new_path) == placed_id:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError as rb_err:
+                    rollback_errors.append(rb_err)
+            for new_path, marker_path in reversed(placed_new):
+                try:
                     new_path.unlink(missing_ok=True)
-            for orig_path, bak_path, placed_id in reversed(backups):
-                if os.path.lexists(bak_path):
-                    if (placed_id is not None and _file_id(orig_path) == placed_id) or not os.path.lexists(orig_path):
+                except OSError as rb_err:
+                    rollback_errors.append(rb_err)
+                try:
+                    marker_path.unlink(missing_ok=True)
+                except OSError as rb_err:
+                    rollback_errors.append(rb_err)
+            for orig_path, bak_path in reversed(backups):
+                try:
+                    if os.path.lexists(bak_path):
                         os.replace(bak_path, orig_path)
-                    else:
-                        bak_path.unlink(missing_ok=True)
+                        # Jeśli orig_path i bak_path były twardymi dowiązaniami do tego samego pliku
+                        # (przerwanie przed os.replace(tmp_path, orig_path)), POSIX rename nie usuwa bak_path.
+                        if os.path.lexists(bak_path):
+                            bak_path.unlink(missing_ok=True)
+                except OSError as rb_err:
+                    rollback_errors.append(rb_err)
+            if txn_path is not None and not rollback_errors:
+                try:
+                    txn_path.unlink(missing_ok=True)
+                except OSError as rb_err:
+                    rollback_errors.append(rb_err)
+            for rb_err in rollback_errors:
+                exc.add_note(f"Błąd wycofywania publikacji: {rb_err}")
             raise
         finally:
             # Sprzątanie kopii zapasowych po zakończeniu transakcji — błąd unlink nie cofa opublikowanego zestawu.
             if published:
-                for _, bak_path, _ in backups:
+                for _, marker_path in placed_new:
+                    try:
+                        marker_path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                for _, bak_path in backups:
                     try:
                         bak_path.unlink(missing_ok=True)
                     except OSError:
