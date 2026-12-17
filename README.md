@@ -31,8 +31,8 @@ po ponownym załadowaniu połącz go z AsOne jeszcze raz.
 Na Linuksie i FreeBSD w AsOne 0.1.39 lub nowszym kliknij **Preferencje › Dodatki przeglądarki › Zaawansowane ›
 Zainstaluj mostek na stałe** i włącz **Preferencje › Interfejs › Jedno okno programu**. Zdjęcia dotrą wtedy
 także przy zamkniętym AsOne, a gdy AsOne jest otwarty – do tego samego okna. Dodatków nie trzeba łączyć od nowa.
-Wersja Flatpak AsOne ma to w wydaniach nowszych niż 0.1.39 – system może wtedy zapytać o zgodę na działanie w tle.
-Windows i macOS jeszcze tego nie mają.
+Wersja Flatpak AsOne dostanie to w następnym wydaniu (po 0.1.39) – system może wtedy zapytać o zgodę na działanie
+w tle. Windows i macOS jeszcze tego nie mają.
 
 ## Jak używać
 
