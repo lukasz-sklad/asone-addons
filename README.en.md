@@ -12,15 +12,22 @@ The add-ons are in Polish only for now, so the button names below come with a tr
 
 ## Install
 
-1. Download this repository and load the add-on:
-   - **Chrome, Brave:** open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
-     the `chrome-asone/` folder.
-   - **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and choose
-     `chrome-asone/manifest.json`. Firefox removes it when you close the browser.
-   - **Thunderbird:** run `tools/thunderbird/spakuj.sh` (needs Bash and Python 3), then open **Add-ons and Themes**,
-     click ⚙ › **Install Add-on From File…** and choose the `.xpi` file.
+1. Install the add-on:
+   - **Chrome, Brave:** download this repository, open `chrome://extensions`, turn on **Developer mode**,
+     click **Load unpacked** and choose the `chrome-asone/` folder.
+   - **Firefox:** download this repository, open `about:debugging#/runtime/this-firefox`,
+     click **Load Temporary Add-on…** and choose `chrome-asone/manifest.json`. Firefox removes it when you close
+     the browser.
+   - **Thunderbird:** in AsOne 0.1.39 or newer open **Preferences › Browser add-ons** and click **Download** next
+     to Thunderbird, or get the `.xpi` file from the
+     [latest release](https://github.com/lukasz-sklad/asone-addons/releases/latest). Then open
+     **Add-ons and Themes**, click ⚙ › **Install Add-on From File…** and choose that file.
 2. In AsOne turn on **Preferences › Browser add-ons › Receive photos from the browser**.
 3. In the add-on options click **Połącz z AsOne** (*Connect to AsOne*), then **Allow** in the AsOne window.
+
+On Linux and FreeBSD, AsOne 0.1.39 or newer can receive photos even while it is closed: click
+**Preferences › Browser add-ons › Advanced › Install the permanent bridge**. The Flatpak version of AsOne,
+Windows and macOS do not have it yet.
 
 ## Use
 
