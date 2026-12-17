@@ -20,14 +20,16 @@ The add-ons are in Polish only for now, so the button names below come with a tr
      the browser.
    - **Thunderbird:** in AsOne 0.1.39 or newer open **Preferences › Browser add-ons** and click **Download** next
      to Thunderbird, or get the `.xpi` file from the
-     [latest release](https://github.com/lukasz-sklad/asone-addons/releases/latest). Then open
-     **Add-ons and Themes**, click ⚙ › **Install Add-on From File…** and choose that file.
+     [latest release](https://github.com/lukasz-sklad/asone-addons/releases/latest), or build it yourself with
+     `tools/thunderbird/spakuj.sh` (needs Bash and Python 3). Then open **Add-ons and Themes**,
+     click ⚙ › **Install Add-on From File…** and choose that file.
 2. In AsOne turn on **Preferences › Browser add-ons › Receive photos from the browser**.
 3. In the add-on options click **Połącz z AsOne** (*Connect to AsOne*), then **Allow** in the AsOne window.
 
 On Linux and FreeBSD, AsOne 0.1.39 or newer can receive photos even while it is closed: click
-**Preferences › Browser add-ons › Advanced › Install the permanent bridge**. The Flatpak version of AsOne,
-Windows and macOS do not have it yet.
+**Preferences › Browser add-ons › Advanced › Install the permanent bridge** and turn on
+**Preferences › Interface › Single program window**. The Flatpak version of AsOne, Windows and macOS do not have
+it yet.
 
 ## Use
 
