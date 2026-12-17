@@ -28,8 +28,8 @@ The add-ons are in Polish only for now, so the button names below come with a tr
 
 On Linux and FreeBSD, AsOne 0.1.39 or newer can receive photos even while it is closed: click
 **Preferences › Browser add-ons › Advanced › Install the permanent bridge** and turn on
-**Preferences › Interface › Single program window**. The Flatpak version of AsOne, Windows and macOS do not have
-it yet.
+**Preferences › Interface › Single program window**. The Flatpak version of AsOne has it in releases newer than
+0.1.39; the system may ask you to allow it to run in the background. Windows and macOS do not have it yet.
 
 ## Use
 
