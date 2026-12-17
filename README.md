@@ -13,11 +13,11 @@ Potrzebny AsOne 0.1.38 lub nowszy (Windows, macOS, Linux).
 
 1. Otwórz `chrome://extensions` albo `brave://extensions`, włącz **Tryb programisty**, kliknij
    **Załaduj rozpakowane** i wskaż katalog `chrome-asone/`.
-2. W AsOne włącz **Preferencje › Dodatki przeglądarki › Odbieraj zdjęcia z przeglądarki**. Jeśli działa mostek
-   `asone-bridge` (niżej), najpierw go wyłącz: `systemctl --user disable --now asone-bridge.service`.
+2. W AsOne włącz **Preferencje › Dodatki przeglądarki › Odbieraj zdjęcia z przeglądarki**.
 3. W **Opcjach** dodatku kliknij **Połącz z AsOne**, a w oknie AsOne **Zezwól**.
 
 Połączone dodatki widać w AsOne w tej samej sekcji Preferencji. **Usuń** odcina dodatek od razu.
+Dodatek łączy się tylko z AsOne na tym komputerze – zdjęcia i token nie wychodzą z komputera.
 
 ### Firefox
 
@@ -29,18 +29,9 @@ po ponownym załadowaniu połącz go z AsOne jeszcze raz.
 ### Gdy AsOne jest zamknięty
 
 Na Linuksie i FreeBSD w AsOne 0.1.39 lub nowszym kliknij **Preferencje › Dodatki przeglądarki › Zaawansowane ›
-Zainstaluj mostek na stałe**. Zdjęcia dotrą wtedy także przy zamkniętym AsOne, a dodatków nie trzeba łączyć
-od nowa. Windows, macOS i wersja Flatpak AsOne jeszcze tego nie mają.
-
-Działa też starszy, osobny mostek `asone-bridge` z tego repozytorium (Linux z `systemd --user`). Przyjmuje
-zdjęcia, gdy AsOne nie jest otwarty, i sam go uruchamia. Wymaga **Preferencje › Interfejs › Jedno okno programu**
-w AsOne. Uruchom `./bridge/install.sh` – wypisze **token** –
-wklej go w Opcjach dodatku w części **Zaawansowane** i kliknij **Zapisz**. Mostek i odbiór w AsOne używają
-tego samego adresu, więc działa tylko jedno z nich naraz: przed uruchomieniem instalatora wyłącz w AsOne
-**Odbieraj zdjęcia z przeglądarki**.
-
-Adres w części **Zaawansowane** musi wskazywać ten komputer (`http://127.0.0.1:<port>` albo
-`http://localhost:<port>`). Innego dodatek nie przyjmie – zdjęcia i token nie wychodzą z komputera.
+Zainstaluj mostek na stałe** i włącz **Preferencje › Interfejs › Jedno okno programu**. Zdjęcia dotrą wtedy
+także przy zamkniętym AsOne, a gdy AsOne jest otwarty – do tego samego okna. Dodatków nie trzeba łączyć od nowa.
+Windows, macOS i wersja Flatpak AsOne jeszcze tego nie mają.
 
 ## Jak używać
 
