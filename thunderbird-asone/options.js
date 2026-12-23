@@ -154,7 +154,7 @@ async function pair() {
     setStatus(result.message, result.ok);
   }
   if (result.manual) {
-    // AsOne 0.1.37 albo mostek: token tylko ręcznie.
+    // AsOne 0.1.37: token tylko ręcznie.
     advanced.open = true;
     tokenInput.focus();
   }
@@ -186,10 +186,7 @@ async function testConnection() {
   if (res?.ok && res.receiver === "asone") {
     setStatus(`Połączenie działa – AsOne ${res.version || ""}.`.replace(" .", "."), true);
   } else if (res?.ok) {
-    const binInfo = res.asone_found
-      ? `znaleziono AsOne (${res.asone_bin})`
-      : "uwaga: nie znaleziono pliku wykonywalnego `asone`";
-    setStatus(`Połączenie z mostkiem działa — ${binInfo}.`, res.asone_found);
+    setStatus("Połączenie działa.", true);
   } else {
     setStatus(res?.error || "Błąd połączenia.", false);
   }

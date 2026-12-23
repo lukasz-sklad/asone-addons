@@ -1,7 +1,7 @@
 # Dodatek do Thunderbirda (`thunderbird-asone/`)
 
-Wysyła do AsOne zdjęcia z załączników otwartej wiadomości, a temat jako nazwę produktu. Odbiornik w AsOne i mostek
-są te same co dla dodatku przeglądarki: `POST /pair`, `GET /health` i `POST /open` z nagłówkiem
+Wysyła do AsOne zdjęcia z załączników otwartej wiadomości, a temat jako nazwę produktu. Odbiornik w AsOne
+jest ten sam co dla dodatku przeglądarki: `POST /pair`, `GET /health` i `POST /open` z nagłówkiem
 `Origin: moz-extension://<uuid>`. AsOne nie potrzebuje zmian. Thunderbird losuje UUID przy instalacji, więc na liście
 w Preferencjach AsOne dodatek jest osobnym połączeniem („Thunderbird, dodatek 0.1.0”).
 

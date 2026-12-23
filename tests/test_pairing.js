@@ -67,11 +67,11 @@ test("przerwa po odmowie: sekundy od AsOne do odliczania", () => {
   assert.match(PAUSE_OVER, /Połącz z AsOne/);
 });
 
-test("mostek albo AsOne bez parowania, brak połączenia, inne błędy", () => {
+test("AsOne bez parowania, brak połączenia, inne błędy", () => {
   const old = pairResult(403, { ok: false, error: "Brak lub nieprawidłowy token X-AsOne-Token" });
   assert.equal(old.manual, true, "AsOne 0.1.37: token ręcznie");
   assert.match(old.message, /0\.1\.37.*Preferencje › Dodatki przeglądarki/);
-  assert.equal(pairResult(404, {}).manual, true, "mostek: token ręcznie");
+  assert.equal(pairResult(404, {}).manual, true, "404 bez kodu: token ręcznie");
   assert.equal(pairResult(0, null).manual, undefined);
   assert.equal(pairResult(403, { ok: false, code: "rejected" }).manual, undefined, "odmowa w AsOne to nie stara wersja");
   assert.match(pairResult(0, null).message, /Odbieraj zdjęcia z przeglądarki/);

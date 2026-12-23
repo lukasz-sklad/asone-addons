@@ -4,7 +4,6 @@
 
 | Co | Polecenie | Wymaga |
 |---|---|---|
-| Mostek: API, token, `Origin`, formaty, ścieżki, zapis, uruchamianie `asone` | `python3 -m unittest discover -s bridge -v` | Python 3 |
 | Warianty adresów, klucze obrazów, odczyt wymiarów z bajtów | `node --test tests/test_image_variants.js` | Node 22+ |
 | Klucze ujęć z nazw plików (`looseStem`) | `node --test tests/test_gallery.js` | Node 22+ |
 | Nazwa przeglądarki i komunikaty parowania z AsOne | `node --test tests/test_pairing.js` | Node 22+ |
@@ -108,15 +107,15 @@ Narzędzie zachowuje dane JSON-LD i usuwa okna zgody na ciasteczka, które zasł
 
 ## CI (`.github/workflows/pr.yml`)
 
-Każdy pull request: testy mostka, składnia skryptów powłoki i Pythona, poprawność `manifest.json`, składnia JS,
+Każdy pull request: składnia skryptów powłoki i Pythona, poprawność `manifest.json`, składnia JS,
 testy Node, testy galerii w Chromium (Playwright instalowany w zadaniu), test dodatku w Firefoksie (Firefox
 i geckodriver z obrazu GitHuba, Selenium instalowane w zadaniu), zgodność plików wspólnych obu dodatków
 (`tools/wspolne.sh`), test dodatku w Thunderbirdzie (`tools/thunderbird/uruchom.sh`: ten sam kontener Podman co
 lokalnie – Ubuntu ma Thunderbirda tylko jako snap) i okienko obu dodatków w prawdziwym panelu
 (`tools/okienko/uruchom.sh`, kontener zbudowany na obrazie z Thunderbirdem). Wynik: `gh pr checks <numer>`.
 
-Automatyczny przegląd kodu (CodeRabbit, `.coderabbit.yaml`) komentuje po polsku. Ma osobne zasady dla mostka
-i dodatku – te same co w [mostek.md](mostek.md) i [dodatek.md](dodatek.md).
+Automatyczny przegląd kodu (CodeRabbit, `.coderabbit.yaml`) komentuje po polsku. Ma osobne zasady
+dla dodatku – te same co w [dodatek.md](dodatek.md).
 
 ## Zasady pracy
 

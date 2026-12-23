@@ -1,4 +1,4 @@
-// Wywołanie AsOne (albo mostka asone-bridge) z tła dodatku: adres i token z ustawień, nagłówek X-AsOne-Token
+// Wywołanie AsOne z tła dodatku: adres i token z ustawień, nagłówek X-AsOne-Token
 // i jednolita odpowiedź `{ ok, error?, missingToken? }`. Opcje biorą stąd adres domyślny i sprawdzenie adresu.
 // Wspólne dla dodatku przeglądarki (chrome-asone/) i Thunderbirda (thunderbird-asone/) – kopie muszą być
 // identyczne (tools/wspolne.sh).
@@ -6,7 +6,7 @@
 const DEFAULT_BRIDGE_URL = "http://127.0.0.1:47321";
 
 // Adres AsOne tylko na tym komputerze. AsOne nasłuchuje wyłącznie na 127.0.0.1 i przyjmuje tylko adresy 127.0.0.1
-// i localhost, mostek asone-bridge też nasłuchuje tylko na 127.0.0.1. Pod inny adres (np. wpisany przez pomyłkę)
+// i localhost. Pod inny adres (np. wpisany przez pomyłkę)
 // token, zdjęcia i nazwy szłyby przez sieć, bez szyfrowania – dodatek ich tam nie wysyła. Port dowolny.
 const LOCAL_BRIDGE_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
@@ -101,7 +101,7 @@ async function callBridge(path, method, payload, overrides = {}) {
         ok: false,
         error:
           `Brak połączenia z AsOne (${bridgeUrl}). Włącz w AsOne: Preferencje › Dodatki przeglądarki › ` +
-          `„Odbieraj zdjęcia z przeglądarki” (albo uruchom mostek asone-bridge). ${err.message}`,
+          `„Odbieraj zdjęcia z przeglądarki”. ${err.message}`,
       };
     }
     try {
@@ -119,7 +119,7 @@ async function callBridge(path, method, payload, overrides = {}) {
   if (!data || typeof data !== "object") {
     data = {};
   }
-  // Sukces tylko z `"ok": true` – tak odpowiadają AsOne i asone-bridge. Inna odpowiedź 2xx to błąd z opisem.
+  // Sukces tylko z `"ok": true` – tak odpowiada AsOne. Inna odpowiedź 2xx to błąd z opisem.
   if (!response.ok || data.ok !== true) {
     return {
       ok: false,
