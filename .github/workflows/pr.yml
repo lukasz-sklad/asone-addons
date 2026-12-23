@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   check:
-    name: Testy mostka, składnia JS i JSON
+    name: Składnia, JSON i testy dodatków
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -24,15 +24,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Testy jednostkowe mostka (Python)
-        run: |
-          if [ -f bridge/test_bridge.py ]; then
-            python3 -m unittest discover -s bridge -v
-          fi
       - name: Składnia skryptów powłoki i narzędzi w Pythonie
         run: |
           shopt -s nullglob
-          for f in bridge/install.sh tools/*/*.sh; do
+          for f in tools/*/*.sh; do
             bash -n "$f"
           done
           for f in tools/*/*.py; do

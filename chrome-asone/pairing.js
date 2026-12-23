@@ -93,14 +93,14 @@
       default:
         break;
     }
-    // Bez kodu: mostek asone-bridge albo AsOne bez parowania (0.1.37) – oba odpowiadają 403 albo 404.
+    // Bez kodu: AsOne bez parowania (0.1.37) – odpowiada 403 albo 404.
     if (status === 403 || status === 404) {
       return {
         ok: false,
         manual: true,
         message:
-          "Ten AsOne (0.1.37) albo mostek asone-bridge nie zna jeszcze „Połącz z AsOne”. Skopiuj token z AsOne " +
-          "(Preferencje › Dodatki przeglądarki) albo z mostka, wklej go poniżej i kliknij „Zapisz”.",
+          "Ten AsOne (0.1.37) nie zna jeszcze „Połącz z AsOne”. Skopiuj token z AsOne " +
+          "(Preferencje › Dodatki przeglądarki), wklej go poniżej i kliknij „Zapisz”.",
       };
     }
     return { ok: false, message: body.error || `Błąd HTTP ${status}` };

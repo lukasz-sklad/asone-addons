@@ -10,7 +10,7 @@ Ten sam katalog działa w Chrome i przeglądarkach na Chromium (Brave, Edge, Ope
 | `contextMenus` | pozycje „Otwórz obraz w AsOne” i `Wyślij do AsOne: "<zaznaczona nazwa>"` |
 | `activeTab`, `scripting` | wstrzyknięcie skryptów do karty, w której użytkownik otworzył okienko albo menu |
 | `storage` | ustawienia (`storage.local`) i nazwa produktu zapamiętana dla karty (`storage.session`) |
-| `host_permissions: http://127.0.0.1:47321/*` | połączenie z AsOne albo z mostkiem (ten sam adres) |
+| `host_permissions: http://127.0.0.1:47321/*` | połączenie z AsOne (okno albo mostek na stałe AsOne – ten sam adres) |
 | `optional_host_permissions: http(s)://*/*` | pobieranie zdjęć z innego serwera niż strona; prośba pojawia się przy wysyłce, tylko dla potrzebnych domen |
 
 ## Pliki i ich zadania
@@ -110,15 +110,15 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
   wierzch. Zamknięcie Opcji zamyka też pytanie w AsOne.
 - Odmowy mają pole `code` (`rejected`, `busy`, `cooldown`, `timeout`, `stopped`) – `pairResult` zamienia je
   na komunikat. Po `rejected` i `cooldown` AsOne podaje `retry_after`, czyli sekundy do końca przerwy po
-  „Odrzuć”. Opcje odliczają je w komunikacie i do zera blokują „Połącz z AsOne”. AsOne bez tego pola: 30 s. Mostek i AsOne 0.1.37 nie znają `/pair` (403 albo 404 bez `code`) – wtedy Opcje same
+  „Odrzuć”. Opcje odliczają je w komunikacie i do zera blokują „Połącz z AsOne”. AsOne bez tego pola: 30 s. AsOne 0.1.37 nie zna `/pair` (403 albo 404 bez `code`) – wtedy Opcje same
   otwierają część „Zaawansowane” i podpowiadają, skąd wziąć token.
-- **Zaawansowane:** adres (domyślnie `http://127.0.0.1:47321`) i token wpisywane ręcznie – dla mostka i AsOne 0.1.37.
+- **Zaawansowane:** adres (domyślnie `http://127.0.0.1:47321`) i token wpisywane ręcznie – dla AsOne 0.1.37.
   Adres tylko na tym komputerze: `http://127.0.0.1:<port>` albo `http://localhost:<port>` (`localBridgeUrl`
-  w `bridge_client.js`). AsOne nasłuchuje tylko na 127.0.0.1 i przyjmuje tylko te dwie nazwy, mostek też nasłuchuje
-  tylko na 127.0.0.1 – pod inny adres token, zdjęcia i nazwy szłyby przez sieć bez szyfrowania. Opcje nie zapisują
+  w `bridge_client.js`). AsOne nasłuchuje tylko na 127.0.0.1 i przyjmuje tylko te dwie nazwy –
+  pod inny adres token, zdjęcia i nazwy szłyby przez sieć bez szyfrowania. Opcje nie zapisują
   takiego adresu i nie łączą się pod niego, a zapisany wcześniej pokazują od razu z błędem; `callBridge` też tam nie
   wysyła. Zapytania i zapis używają samego `http://host:port` (`localBridgeUrl`), a zapytania z tokenem nie idą za
-  przekierowaniem (`redirect: "error"`) – AsOne i mostek nie przekierowują.
+  przekierowaniem (`redirect: "error"`) – AsOne nie przekierowuje.
 - **„Testuj połączenie”:** `GET /health`; AsOne odpowiada `receiver: "asone"` i swoją wersją.
 - Token, który przestał działać (403, np. dodatek usunięty z listy w AsOne), otwiera Opcje, żeby połączyć
   dodatek ponownie.

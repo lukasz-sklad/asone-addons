@@ -15,13 +15,6 @@ reviews:
     - "!**/*.png"
     - "!**/*.jpg"
   path_instructions:
-    - path: "bridge/**/*.py"
-      instructions: |
-        Czysty Python 3 stdlib (zero zależności zewnętrznych). Mostek może wiązać wyłącznie
-        adres loopback 127.0.0.1, wymagać tokenu X-AsOne-Token porównywanego przez
-        hmac.compare_digest, sprawdzać nagłówek Origin (chrome-extension://), weryfikować
-        sygnatury binarne obrazów (magic bytes), chronić ścieżki przed path traversal
-        (is_relative_to) i uruchamiać asone wyłącznie bez shell=True.
     - path: "chrome-asone/**/*.{js,html,json}"
       instructions: |
         Manifest V3 z minimalnymi uprawnieniami. Zakaz wstawiania niezaufanych danych ze stron

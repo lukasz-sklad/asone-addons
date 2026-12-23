@@ -42,21 +42,12 @@ Dotyczy obu dodatków z tego repozytorium:
     osobno użytkownik może lokalnie nadpisać lub wyczyścić pole tokenu w *Opcjach › Zaawansowane*
     i kliknąć **Zapisz** (dopiero kliknięcie **Zapisz** zapisuje pusty token w lokalnym
     `storage.local` przeglądarki lub Thunderbirda i nie powiadamia programu AsOne).
-  - **Konfiguracja ręczna w Opcjach › Zaawansowane (AsOne 0.1.37 lub mostek `asone-bridge`):**
+  - **Konfiguracja ręczna w Opcjach › Zaawansowane (AsOne 0.1.37):**
     zamiast parowania z przyciskiem *Zezwól* dodatek może korzystać ze wspólnego tokenu skopiowanego
-    ręcznie z ustawień AsOne 0.1.37 albo z aktywnego pliku konfiguracji mostka `config.json` (bez
-    osobnego tokenu dla każdego dodatku). Aktywną ścieżkę pliku `config.json` mostka wyznacza
-    zmienna `ASONE_BRIDGE_CONFIG` (wpisywana do jednostki `asone-bridge.service`), a gdy nie jest
-    ustawiona — `${XDG_CONFIG_HOME}/asone-bridge/config.json` lub domyślnie
-    `~/.config/asone-bridge/config.json`. Dostęp po stronie odbiornika cofa się na stałe przez
-    usunięcie wpisu *Token wklejony ręcznie* w AsOne albo — w przypadku mostka `asone-bridge` —
-    przez zmianę wartości `token` w aktywnym `config.json` **i restart mostka `asone-bridge`**
-    (mostek wczytuje token do pamięci przy uruchomieniu, więc dotychczasowy token pozostaje ważny
-    aż do restartu). Samo zatrzymanie mostka lub wyłączenie usługi
-    (`systemctl --user disable --now asone-bridge.service`) bez zmiany `token` w `config.json`
-    jedynie tymczasowo wstrzymuje odbiór na czas zatrzymania usługi (ponowne uruchomienie mostka
-    lub ponowna instalacja skryptem `install.sh` przy tej samej lokalizacji konfiguracji
-    `XDG_CONFIG_HOME` / `~/.config` zachowuje dotychczasowy `token` z `config.json`).
+    ręcznie z ustawień AsOne 0.1.37 (bez osobnego tokenu dla każdego dodatku). Dostęp po stronie
+    odbiornika cofa się na stałe w AsOne 0.1.37 przyciskiem *Nowy token* (dotychczasowy token przestaje
+    działać od razu), a w nowszym AsOne przez usunięcie wpisu *Token wklejony ręcznie*
+    w *Preferencje › Dodatki przeglądarki*.
     Osobno można wyczyścić pole tokenu w *Opcjach › Zaawansowane* i kliknąć **Zapisz**, aby
     nadpisać kopię w `storage.local` pustą wartością.
 - **Dane przechowywane lokalnie w przeglądarce / Thunderbirdzie:**
@@ -105,21 +96,13 @@ Applies to both add-ons in this repository:
     receiver; clearing the token field in *Options › Zaawansowane* and clicking **Zapisz** (Save) is
     a separate local action that stores an empty value in `storage.local` only after saving, without
     notifying AsOne.
-  - **Manual token in Options › Zaawansowane (AsOne 0.1.37 or `asone-bridge`):** instead of the
-    interactive *Zezwól* prompt, users may manually paste the shared token from AsOne 0.1.37 or the
-    active `asone-bridge` `config.json` file (no per-extension token is issued). The active
-    configuration file path is resolved via `ASONE_BRIDGE_CONFIG` (set in `asone-bridge.service`),
-    or otherwise `${XDG_CONFIG_HOME}/asone-bridge/config.json`, falling back to
-    `~/.config/asone-bridge/config.json` by default. Permanently revoke access on the receiver by
-    removing the manual token entry in AsOne, or for `asone-bridge` by changing `token` in the
-    active `config.json` **and restarting `asone-bridge`** (since `asone-bridge` loads the token
-    into memory at startup, the previous token stays valid until the bridge is restarted). Merely
-    stopping `asone-bridge` or disabling its unit (`systemctl --user disable --now
-    asone-bridge.service`) without rotating `token` in `config.json` only suspends access while the
-    service remains stopped (restarting the bridge or re-running `install.sh` with the same
-    `XDG_CONFIG_HOME` / `~/.config` configuration location preserves the existing token in
-    `config.json`). Separately, clearing the token field in *Options › Zaawansowane* and
-    clicking **Zapisz** (Save) overwrites the local copy in `storage.local` with an empty token.
+  - **Manual token in Options › Zaawansowane (AsOne 0.1.37):** instead of the interactive
+    *Zezwól* prompt, users may manually paste the shared token from AsOne 0.1.37 (no per-extension
+    token is issued). Permanently revoke access on the receiver with *Nowy token* (New token) in
+    AsOne 0.1.37, which invalidates the previous token immediately, or in newer AsOne by removing the
+    *Token wklejony ręcznie* (manually pasted token) entry in *Preferencje › Dodatki przeglądarki*.
+    Separately, clearing the token field in *Options › Zaawansowane* and clicking
+    **Zapisz** (Save) overwrites the local copy in `storage.local` with an empty token.
 - **Local extension storage only:**
   - `storage.local`: local loopback URL (`127.0.0.1` / `localhost`), token, and popup window size
     (`popupSize`).
