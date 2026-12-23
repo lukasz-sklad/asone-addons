@@ -1,4 +1,6 @@
 const MIN_DEFAULT_SIDE = 150;
+const { t } = AsOneI18n;
+AsOneI18n.localizePage(document);
 
 const nameInput = document.getElementById("product-name");
 const clearNameBtn = document.getElementById("clear-name");
@@ -59,7 +61,7 @@ function visibleImages() {
 
 function updateSendButton() {
   const count = Array.from(selectedUrls).filter((u) => visibleImages().some((v) => v.url === u)).length;
-  sendSelectedBtn.textContent = `Otwórz zaznaczone (${count}) w AsOne`;
+  sendSelectedBtn.textContent = t("open_selected", count);
   sendSelectedBtn.disabled = count === 0;
 }
 
@@ -74,9 +76,7 @@ function renderGallery() {
   if (list.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty-msg";
-    empty.textContent = allImages.length > 0
-      ? "Brak dużych obrazów. Zaznacz „Pokaż małe (< 150 px)”."
-      : "Nie znaleziono obrazów na tej karcie.";
+    empty.textContent = allImages.length > 0 ? t("no_large_images") : t("no_images_found");
     galleryEl.appendChild(empty);
     updateSendButton();
     return;
@@ -92,7 +92,7 @@ function renderGallery() {
 function renderProductGallery() {
   const title = document.createElement("div");
   title.className = "section-title";
-  title.textContent = `Zdjęcia produktu (${galleryImages.length})`;
+  title.textContent = t("product_photos", galleryImages.length);
   galleryEl.appendChild(title);
   for (const item of galleryImages) {
     galleryEl.appendChild(renderCard(item));
@@ -105,7 +105,7 @@ function renderProductGallery() {
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "section-toggle";
-  toggle.textContent = `${othersOpen ? "▾" : "▸"} Inne obrazy na stronie (${others.length})`;
+  toggle.textContent = `${othersOpen ? "▾" : "▸"} ${t("other_images", others.length)}`;
   toggle.setAttribute("aria-expanded", String(othersOpen));
   toggle.addEventListener("click", () => {
     othersOpen = !othersOpen;
@@ -133,8 +133,8 @@ function renderCard(item) {
     const mark = document.createElement("span");
     mark.className = "sent-mark";
     mark.textContent = "✓";
-    mark.title = "Już wysłane do AsOne";
-    mark.setAttribute("aria-label", "Już wysłane do AsOne");
+    mark.title = t("already_sent");
+    mark.setAttribute("aria-label", t("already_sent"));
     card.appendChild(mark);
   }
 
@@ -148,7 +148,7 @@ function renderCard(item) {
     if (chk.checked) {
       if (selectedUrls.size >= MAX_IMAGES) {
         chk.checked = false;
-        setStatus(`Możesz zaznaczyć maksymalnie ${MAX_IMAGES} obrazów naraz.`, "err");
+        setStatus(t("max_selection", MAX_IMAGES), "err");
         return;
       }
       selectedUrls.add(item.url);
@@ -172,7 +172,7 @@ function renderCard(item) {
 async function init() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) {
-    setStatus("Brak aktywnej karty.", "err");
+    setStatus(t("no_active_tab"), "err");
     return;
   }
   currentTabId = tab.id;
@@ -248,12 +248,12 @@ async function init() {
       }
       const sentShown = visibleImages().filter(isSent).length;
       if (sentShown > 0) {
-        setStatus(`✓ Już wysłane do AsOne z tej strony: ${sentShown} (odznaczone).`);
+        setStatus(t("sent_before_page", sentShown));
       }
     }
   } catch (err) {
     nameInput.value = remembered?.name || tab.title || "";
-    setStatus(`Nie można przeskanować tej strony: ${err.message}`, "err");
+    setStatus(t("scan_failed", err.message), "err");
   }
   renderGallery();
 }
@@ -282,7 +282,7 @@ selectAllBtn.addEventListener("click", () => {
   }
   renderGallery();
   if (clipped) {
-    setStatus(`Zaznaczono pierwsze ${MAX_IMAGES} obrazów (limit jednego wysłania).`, "err");
+    setStatus(t("first_selected", MAX_IMAGES), "err");
   }
 });
 
@@ -294,10 +294,10 @@ selectNoneBtn.addEventListener("click", () => {
 sendNameOnlyBtn.addEventListener("click", async () => {
   const name = nameInput.value.trim();
   if (!name) {
-    setStatus("Wpisz najpierw nazwę produktu.", "err");
+    setStatus(t("enter_name_first"), "err");
     return;
   }
-  setStatus("Wysyłam nazwę do AsOne…");
+  setStatus(t("sending_name"));
   const res = await chrome.runtime.sendMessage({
     type: "sendToAsOne",
     tabId: currentTabId,
@@ -306,9 +306,9 @@ sendNameOnlyBtn.addEventListener("click", async () => {
     urls: [],
   });
   if (res?.ok) {
-    setStatus(`Wysłano nazwę: „${res.name || name}”`, "ok");
+    setStatus(t("name_sent", res.name || name), "ok");
   } else {
-    setStatus(res?.error || "Błąd połączenia z AsOne.", "err");
+    setStatus(res?.error || t("asone_connection_error"), "err");
     if (res?.missingToken) {
       chrome.runtime.openOptionsPage();
     }
@@ -325,7 +325,7 @@ sendSelectedBtn.addEventListener("click", async () => {
     return;
   }
   if (selectedItems.length > MAX_IMAGES) {
-    setStatus(`Można wysłać maksymalnie ${MAX_IMAGES} obrazów naraz.`, "err");
+    setStatus(t("max_send", MAX_IMAGES), "err");
     return;
   }
   sendSelectedBtn.disabled = true;
@@ -341,7 +341,7 @@ sendSelectedBtn.addEventListener("click", async () => {
   }
   await requestCrossOriginPermissions(permissionUrls);
 
-  setStatus(`Szukam największych wersji i wysyłam (${selectedItems.length}) do AsOne…`);
+  setStatus(t("searching_and_sending", selectedItems.length));
   const res = await chrome.runtime.sendMessage({
     type: "sendToAsOne",
     tabId: currentTabId,
@@ -353,7 +353,7 @@ sendSelectedBtn.addEventListener("click", async () => {
     })),
   });
   if (res?.ok) {
-    const suffix = res.upgradedCount > 0 ? " (wybrano większe wersje)" : "";
+    const suffix = res.upgradedCount > 0 ? ` (${t("larger_versions_chosen")})` : "";
     // Mostek potwierdza zapis plików i uruchomienie AsOne, nie zakończony import w edytorze.
     // Przy wysyłce częściowej odznaczamy zdjęcia z tej wysyłki, które doszły – ponowienie nie wyśle ich
     // drugi raz. Reszta zaznaczenia (także zmiany zrobione w trakcie wysyłki) zostaje bez zmian.
@@ -372,16 +372,16 @@ sendSelectedBtn.addEventListener("click", async () => {
     const allStillSelected = failedUrls.every((url) => selectedUrls.has(url));
     const skipped =
       failedUrls.length > 0
-        ? `; nie udało się pobrać: ${failedUrls.length}${allStillSelected ? " (zostały zaznaczone)" : ""}`
+        ? `; ${t("download_failed_count", failedUrls.length)}${allStillSelected ? ` (${t("still_selected")})` : ""}`
         : "";
     // AsOne nie zapisuje drugi raz zdjęcia, które już ma w folderze produktu (`duplicates`, od wersji z tym polem).
-    const duplicates = Number(res.duplicates) > 0 ? `; już były w AsOne: ${res.duplicates}` : "";
+    const duplicates = Number(res.duplicates) > 0 ? `; ${t("already_in_asone_count", res.duplicates)}` : "";
     setStatus(
-      `Wysłano do AsOne: ${res.count} zdj.${suffix}${duplicates}${skipped}`,
+      `${t("sent_to_asone", AsOneI18n.plural("photos", res.count))}${suffix}${duplicates}${skipped}`,
       failedUrls.length > 0 ? "err" : "ok"
     );
   } else {
-    setStatus(res?.error || "Nie udało się wysłać obrazów.", "err");
+    setStatus(res?.error || t("send_failed"), "err");
     if (res?.missingToken) {
       chrome.runtime.openOptionsPage();
     }
@@ -489,7 +489,7 @@ resizeGrip.addEventListener("pointermove", (event) => {
   applyPopupSize(resizeStart.chosen);
 });
 
-const POPUP_SIZE_ERROR = "Nie udało się zapamiętać rozmiaru okienka – spróbuj jeszcze raz.";
+const POPUP_SIZE_ERROR = t("popup_size_failed_retry");
 
 /** Zapamiętuje rozmiar wybrany przeciągnięciem (nie ten, do którego przycięła go chwilowo przeglądarka). */
 function rememberPopupSize(size) {
@@ -536,4 +536,5 @@ chrome.storage?.local
   })
   .catch(() => {});
 
+updateSendButton();
 init();

@@ -1,5 +1,5 @@
-// Wywołanie AsOne z tła dodatku: adres i token z ustawień, nagłówek X-AsOne-Token
-// i jednolita odpowiedź `{ ok, error?, missingToken? }`. Opcje biorą stąd adres domyślny i sprawdzenie adresu.
+// Wywołanie AsOne z tła dodatku: adres i token z ustawień, nagłówek X-AsOne-Token i jednolita odpowiedź
+// `{ ok, error?, missingToken? }`. Opcje biorą stąd adres domyślny i sprawdzenie adresu. Teksty z i18n.js.
 // Wspólne dla dodatku przeglądarki (chrome-asone/) i Thunderbirda (thunderbird-asone/) – kopie muszą być
 // identyczne (tools/wspolne.sh).
 
@@ -35,10 +35,7 @@ function isLocalBridgeUrl(value) {
 }
 
 function localBridgeUrlError(value) {
-  return (
-    "Adres AsOne musi wskazywać ten komputer: http://127.0.0.1:<port> albo http://localhost:<port> " +
-    `(jest: ${value}). Popraw go w Opcjach, w części „Zaawansowane”.`
-  );
+  return AsOneI18n.t("bridge_url_not_local", value);
 }
 
 // Najdłuższe czekanie na AsOne: wysłanie zgłoszenia i odczyt odpowiedzi. Zgłoszenie do 128 MiB na tym komputerze
@@ -68,14 +65,14 @@ async function callBridge(path, method, payload, overrides = {}) {
     return {
       ok: false,
       missingToken: true,
-      error: "Dodatek nie jest połączony z AsOne – w Opcjach kliknij „Połącz z AsOne”.",
+      error: AsOneI18n.t("not_paired"),
     };
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), BRIDGE_TIMEOUT_MS);
   const timedOut = () => ({
     ok: false,
-    error: `AsOne nie odpowiedział w ciągu ${BRIDGE_TIMEOUT_MS / 1000} s (${bridgeUrl}).`,
+    error: AsOneI18n.t("asone_timeout", BRIDGE_TIMEOUT_MS / 1000, bridgeUrl),
   });
   let response;
   let data = {};
@@ -99,9 +96,7 @@ async function callBridge(path, method, payload, overrides = {}) {
       }
       return {
         ok: false,
-        error:
-          `Brak połączenia z AsOne (${bridgeUrl}). Włącz w AsOne: Preferencje › Dodatki przeglądarki › ` +
-          `„Odbieraj zdjęcia z przeglądarki”. ${err.message}`,
+        error: AsOneI18n.t("no_connection", bridgeUrl, err.message),
       };
     }
     try {
@@ -126,7 +121,7 @@ async function callBridge(path, method, payload, overrides = {}) {
       status: response.status,
       // 403: token nie działa (np. dodatek usunięto z listy w AsOne) – okienko otwiera Opcje do połączenia.
       missingToken: response.status === 403,
-      error: data.error || (response.ok ? "Nieoczekiwana odpowiedź AsOne." : `Błąd HTTP ${response.status}`),
+      error: data.error || (response.ok ? AsOneI18n.t("unexpected_response") : AsOneI18n.t("http_error", response.status)),
     };
   }
   return data;

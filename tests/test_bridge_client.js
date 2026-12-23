@@ -9,6 +9,9 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const SOURCE = fs.readFileSync(path.join(__dirname, "..", "chrome-asone", "bridge_client.js"), "utf8");
+// Teksty po polsku, jak w dodatku z polskim interfejsem (angielskie: tests/test_i18n.js).
+const i18n = require("../chrome-asone/i18n.js");
+i18n.useMessages(require("../chrome-asone/_locales/pl/messages.json"));
 
 // Abort z sygnału zapytania – jak w przeglądarce: odrzuca czekające `fetch` albo `json()`.
 function untilAborted(signal) {
@@ -19,6 +22,7 @@ function untilAborted(signal) {
 
 function load(fetchImpl) {
   const context = vm.createContext({
+    AsOneI18n: i18n,
     AbortController,
     DOMException,
     URL,

@@ -1,15 +1,16 @@
 // Tło dodatku w Thunderbirdzie: „Otwórz w AsOne” pod prawym przyciskiem na załącznikach, wysyłka zdjęć
 // z wiadomości do AsOne (także z okienka przycisku przy wiadomości) i test połączenia z Opcji.
-// bridge_client.js i attachments.js ładuje wcześniej manifest (`background.scripts`).
+// i18n.js, bridge_client.js i attachments.js ładuje wcześniej manifest (`background.scripts`).
 
+const { t } = AsOneI18n;
 const MENU_ATTACHMENTS = "asone-attachments";
-const ACTION_TITLE = "Otwórz w AsOne";
+const ACTION_TITLE = t("action_title");
 
 function ensureMenus() {
   messenger.menus.removeAll().then(() => {
     messenger.menus.create({
       id: MENU_ATTACHMENTS,
-      title: "Otwórz w AsOne",
+      title: ACTION_TITLE,
       contexts: ["message_attachments", "all_message_attachments"],
     });
   });
@@ -57,7 +58,7 @@ async function sendAttachments(messageId, partNames, name) {
       sent: 0,
       skipped: 0,
       sentParts: [],
-      error: "Zdjęcia z tej wiadomości jeszcze się wysyłają – poczekaj na koniec.",
+      error: t("still_sending"),
     };
   }
   sendingMessages.add(messageId);
@@ -144,7 +145,7 @@ async function sendImages(messageId, partNames, name) {
       batch.bytes += file.size;
     }
     if (accepted === 0) {
-      return { ok: false, sent: 0, skipped, error: "Wśród wybranych załączników nie ma zdjęć, które AsOne otwiera." };
+      return { ok: false, sent: 0, skipped, error: t("no_photos_in_selection") };
     }
     const res = await sendBatch();
     if (!res.ok) {
@@ -159,7 +160,7 @@ async function sendImages(messageId, partNames, name) {
 function report(res) {
   if (res.ok) {
     const what = AsOneAttachments.photos(res.sent);
-    flashBadge("OK", "#1f8f4c", res.name ? `AsOne: wysłano ${what} – „${res.name}”` : `AsOne: wysłano ${what}`);
+    flashBadge("OK", "#1f8f4c", res.name ? t("mail_badge_sent_named", what, res.name) : t("mail_badge_sent", what));
   } else {
     flashBadge("!", "#c62828", `AsOne: ${res.error}`);
     if (res.missingToken) {
@@ -184,7 +185,7 @@ messenger.menus.onClicked.addListener(async (info, tab) => {
   }
   const attachments = (info.attachments || []).filter(AsOneAttachments.isImageCandidate);
   if (attachments.length === 0) {
-    flashBadge("!", "#c62828", "AsOne: wśród zaznaczonych załączników nie ma zdjęć");
+    flashBadge("!", "#c62828", t("badge_no_photos"));
     return;
   }
   try {
@@ -192,7 +193,7 @@ messenger.menus.onClicked.addListener(async (info, tab) => {
     // która sama jest załącznikiem.
     const message = await displayedMessage(tab && tab.id);
     if (!message) {
-      flashBadge("!", "#c62828", "AsOne: nie wiadomo, z której wiadomości są załączniki");
+      flashBadge("!", "#c62828", t("badge_unknown_message"));
       return;
     }
     const partNames = attachments.map((attachment) => attachment.partName);

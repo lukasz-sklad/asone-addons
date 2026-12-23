@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Otwórz w AsOne</title>
+    <title data-i18n="action_title">Open in AsOne</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <header class="topbar">
-      <strong>AsOne</strong>
-      <button id="open-options" class="link-btn" type="button">Połączenie z AsOne</button>
+      <a id="asone-site" class="brand" href="https://asone.lmk.one/" data-i18n-title="asone_website"><strong>AsOne</strong></a>
+      <button id="open-options" class="link-btn" type="button" data-i18n="options_heading"></button>
     </header>
     <div class="middle">
       <div class="name-box">
-        <label for="product-name">Nazwa produktu (z tematu wiadomości)</label>
+        <label for="product-name" data-i18n="mail_name_label"></label>
         <input id="product-name" type="text" autocomplete="off" />
       </div>
       <main id="images" class="images"></main>
@@ -20,16 +20,17 @@
     <footer class="footer">
       <div id="status" class="status" role="status"></div>
       <div class="actions">
-        <button id="select-all" class="link-btn" type="button">Wszystkie</button>
-        <button id="select-none" class="link-btn" type="button">Odznacz</button>
-        <button id="send" class="primary-btn" type="button" disabled>Wyślij do AsOne</button>
+        <button id="select-all" class="link-btn" type="button" data-i18n="select_all"></button>
+        <button id="select-none" class="link-btn" type="button" data-i18n="select_none"></button>
+        <button id="send" class="primary-btn" type="button" disabled data-i18n="send_button"></button>
       </div>
     </footer>
     <div
       id="resize-grip"
       class="resize-grip"
-      title="Przeciągnij, aby zmienić rozmiar okienka (dwuklik – pełna wysokość, drugi dwuklik – z powrotem)"
+      data-i18n-title="mail_resize_hint"
     ></div>
+    <script src="i18n.js"></script>
     <script src="attachments.js"></script>
     <script src="popup.js"></script>
   </body>

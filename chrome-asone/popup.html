@@ -1,35 +1,35 @@
 <!doctype html>
-<html lang="pl">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Otwórz w AsOne</title>
+    <title data-i18n="action_title">Open in AsOne</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <header class="topbar">
-      <div class="brand">
+      <a class="brand" href="https://asone.lmk.one/" target="_blank" rel="noopener" data-i18n-title="asone_website">
         <img src="icons/icon32.png" srcset="icons/icon32.png 1x, icons/icon48.png 2x" alt="" width="20" height="20" />
         <strong>AsOne</strong>
-      </div>
-      <button id="open-options" class="link-btn" type="button" title="Połączenie z AsOne">
-        ⚙ Opcje
-      </button>
+      </a>
+      <button
+        id="open-options"
+        class="link-btn"
+        type="button"
+        data-i18n="options_button"
+        data-i18n-title="options_heading"
+      ></button>
     </header>
 
     <section class="name-box">
-      <label for="product-name">Nazwa produktu (wielkość liter zostaje zachowana)</label>
+      <label for="product-name" data-i18n="browser_name_label"></label>
       <div class="name-row">
-        <input id="product-name" type="text" placeholder="Nazwa MARKA Model" />
-        <button id="clear-name" class="icon-btn" type="button" title="Wyczyść">✕</button>
+        <input id="product-name" type="text" data-i18n-placeholder="name_placeholder" />
+        <button id="clear-name" class="icon-btn" type="button" data-i18n-title="clear_name">✕</button>
       </div>
       <div class="send-actions">
-        <button id="send-selected" class="primary-btn" type="button">
-          Otwórz zaznaczone (0) w AsOne
-        </button>
-        <button id="send-name-only" class="secondary-btn" type="button">
-          Wyślij samą nazwę
-        </button>
+        <button id="send-selected" class="primary-btn" type="button"></button>
+        <button id="send-name-only" class="secondary-btn" type="button" data-i18n="send_name_only"></button>
       </div>
     </section>
 
@@ -40,20 +40,21 @@
       <div class="footer-tools">
         <label class="checkbox-label">
           <input id="show-small" type="checkbox" />
-          Pokaż małe (&lt; 150 px)
+          <span data-i18n="show_small"></span>
         </label>
         <span aria-hidden="true">·</span>
-        <button id="select-all" class="link-btn" type="button">Wszystkie</button>
+        <button id="select-all" class="link-btn" type="button" data-i18n="select_all"></button>
         <span aria-hidden="true">·</span>
-        <button id="select-none" class="link-btn" type="button">Odznacz</button>
+        <button id="select-none" class="link-btn" type="button" data-i18n="select_none"></button>
       </div>
     </footer>
     <div
       id="resize-grip"
       class="resize-grip"
-      title="Przeciągnij, aby powiększyć okienko (dwuklik – rozmiar domyślny)"
+      data-i18n-title="browser_resize_hint"
     ></div>
 
+    <script src="i18n.js"></script>
     <script src="image_variants.js"></script>
     <script src="permissions.js"></script>
     <script src="popup.js"></script>

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pliki wspólne dla dodatku przeglądarki (chrome-asone/) i Thunderbirda (thunderbird-asone/): parowanie, Opcje,
-# wywołanie AsOne i ikony. Źródłem jest chrome-asone/; oba dodatki ładują się prosto z folderu, więc
+# wywołanie AsOne, teksty w obu językach i ikony. Źródłem jest chrome-asone/; oba dodatki ładują się prosto z folderu, więc
 # thunderbird-asone/ ma kopie.
 #
 #   tools/wspolne.sh            # sprawdza, czy kopie są identyczne (CI)
@@ -8,6 +8,9 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FILES=(
+  i18n.js
+  _locales/en/messages.json
+  _locales/pl/messages.json
   bridge_client.js
   pairing.js
   options.html

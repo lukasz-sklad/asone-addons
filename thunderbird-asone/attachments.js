@@ -124,18 +124,9 @@
     return count > 0 && (count >= maxCount || bytes + size > maxBytes);
   }
 
-  // „1 zdjęcie”, „3 zdjęcia”, „5 zdjęć”, „22 zdjęcia”.
+  // Liczba zdjęć w języku dodatku (i18n.js): „1 zdjęcie”, „3 zdjęcia”, „5 zdjęć”, „22 zdjęcia”; „1 photo”, „3 photos”.
   function photos(count) {
-    const n = Math.abs(Math.trunc(Number(count) || 0));
-    const tens = n % 100;
-    const units = n % 10;
-    if (n === 1) {
-      return "1 zdjęcie";
-    }
-    if (units >= 2 && units <= 4 && (tens < 12 || tens > 14)) {
-      return `${n} zdjęcia`;
-    }
-    return `${n} zdjęć`;
+    return root.AsOneI18n.plural("photos", Math.abs(Math.trunc(Number(count) || 0)));
   }
 
   const api = {

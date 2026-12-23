@@ -72,7 +72,7 @@ dodatku.
   - `imageFilename`: nazwa dla AsOne; zdjęcie wklejone w treść (`cid:`) często nie ma nazwy – wtedy
     `zdjecie-<nr>` z rozszerzeniem z formatu;
   - `cleanSubject`: temat bez „Re:”, „Fwd:”, „Fw:”, „Odp:”, „PD:” (także „Re[2]:” i powtórzonych);
-  - `startsNewBatch` (czy zdjęcie zaczyna nowe zgłoszenie), `photos` (liczba zdjęć po polsku).
+  - `startsNewBatch` (czy zdjęcie zaczyna nowe zgłoszenie), `photos` (liczba zdjęć w języku dodatku).
 - **Wspólne z dodatkiem przeglądarki** (kopie z `chrome-asone/`): `bridge_client.js`, `pairing.js`, `options.html`,
   `options.js` i ikony. Zmiany robi się w `chrome-asone/`, potem `tools/wspolne.sh --kopiuj`; CI sprawdza, że
   kopie są identyczne. `pairing.js` rozpoznaje Thunderbirda po `Thunderbird/` w nagłówku przeglądarki

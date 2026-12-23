@@ -16,6 +16,8 @@ Dla osób, które rozwijają dodatki. Opis dla użytkowników jest w [README](..
 ```
 chrome-asone/          dodatek (Manifest V3), ładowany jako rozpakowany
   manifest.json
+  _locales/            teksty po angielsku (domyślne) i po polsku – wspólne z dodatkiem do Thunderbirda
+  i18n.js              teksty w języku przeglądarki, liczebniki, tłumaczenie stron HTML – wspólne
   background.js        worker: menu kontekstowe, pobieranie obrazów, wybór wersji, wysyłka do AsOne
   bridge_client.js     ustawienia (adres, token) i wywołanie AsOne z tła – wspólne z dodatkiem do Thunderbirda
   popup.html/.js/.css  okienko pod ikoną dodatku
