@@ -21,10 +21,10 @@ Dodatek łączy się tylko z AsOne na tym komputerze – zdjęcia i token nie wy
 
 ### Firefox
 
-Potrzebny Firefox 140 lub nowszy. Dopóki dodatku nie ma w katalogu dodatków Firefoksa,
-ładuje się go tymczasowo: otwórz `about:debugging#/runtime/this-firefox`, kliknij **Załaduj tymczasowy dodatek…**
-i wskaż plik `chrome-asone/manifest.json`. Dalej jak wyżej, od kroku 2. Firefox usuwa taki dodatek po zamknięciu –
-po ponownym załadowaniu połącz go z AsOne jeszcze raz.
+Potrzebny Firefox 140 lub nowszy. Zainstaluj dodatek z
+[katalogu dodatków Firefoksa](https://addons.mozilla.org/pl/firefox/addon/asone/), dalej jak wyżej, od kroku 2.
+Wersję z tego repozytorium można załadować tymczasowo: `about:debugging#/runtime/this-firefox` ›
+**Załaduj tymczasowy dodatek…** › plik `chrome-asone/manifest.json` (Firefox usuwa ją po zamknięciu).
 
 ### Gdy AsOne jest zamknięty
 
