@@ -15,9 +15,10 @@ The add-ons are in Polish only for now, so the button names below come with a tr
 1. Install the add-on:
    - **Chrome, Brave:** download this repository, open `chrome://extensions`, turn on **Developer mode**,
      click **Load unpacked** and choose the `chrome-asone/` folder.
-   - **Firefox:** download this repository, open `about:debugging#/runtime/this-firefox`,
-     click **Load Temporary Add-on…** and choose `chrome-asone/manifest.json`. Firefox removes it when you close
-     the browser.
+   - **Firefox:** install it from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/asone/).
+     To try the version from this repository, open `about:debugging#/runtime/this-firefox`, click
+     **Load Temporary Add-on…** and choose `chrome-asone/manifest.json` (Firefox removes it when you close
+     the browser).
    - **Thunderbird:** in AsOne 0.1.39 or newer open **Preferences › Browser add-ons** and click **Download** next
      to Thunderbird, or get the `.xpi` file from the
      [latest release](https://github.com/lukasz-sklad/asone-addons/releases/latest), or build it yourself with
