@@ -8,7 +8,7 @@ Send photos straight to [AsOne](https://github.com/LucasTerg/AsOne), a free and 
 - **Thunderbird add-on** (Thunderbird 140+) – takes the photos attached to a message.
 
 The photos go only to AsOne on your own computer. You need AsOne 0.1.38 or newer on Windows, macOS or Linux.
-The add-ons are in Polish only for now, so the button names below come with a translation.
+From version 0.1.1 the add-ons are in English and Polish and follow the language of your browser or Thunderbird.
 
 ## Install
 
@@ -25,7 +25,7 @@ The add-ons are in Polish only for now, so the button names below come with a tr
      `tools/thunderbird/spakuj.sh` (needs Bash and Python 3). Then open **Add-ons and Themes**,
      click ⚙ › **Install Add-on From File…** and choose that file.
 2. In AsOne turn on **Preferences › Browser add-ons › Receive photos from the browser**.
-3. In the add-on options click **Połącz z AsOne** (*Connect to AsOne*), then **Allow** in the AsOne window.
+3. In the add-on options click **Connect to AsOne**, then **Allow** in the AsOne window.
 
 On Linux and FreeBSD, AsOne 0.1.39 or newer can receive photos even while it is closed: click
 **Preferences › Browser add-ons › Advanced › Install the permanent bridge** and turn on
@@ -35,10 +35,9 @@ On Linux and FreeBSD, AsOne 0.1.39 or newer can receive photos even while it is 
 ## Use
 
 - **Product photos:** click the add-on icon on a product page, adjust the selection and click
-  **Otwórz zaznaczone w AsOne** (*Open selected in AsOne*).
-- **One photo:** right-click it and choose **Otwórz obraz w AsOne** (*Open image in AsOne*).
-- **Photos from a message:** open the message, click **Otwórz w AsOne** (*Open in AsOne*), then
-  **Wyślij do AsOne** (*Send to AsOne*).
+  **Open selected in AsOne**.
+- **One photo:** right-click it and choose **Open image in AsOne**.
+- **Photos from a message:** open the message, click **Open in AsOne**, then **Send to AsOne**.
 
 Photos you have already sent are marked with ✓.
 

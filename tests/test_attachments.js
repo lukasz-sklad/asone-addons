@@ -2,6 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+// Teksty po polsku – testy sprawdzają polskie komunikaty (angielskie: tests/test_i18n.js).
+require("../thunderbird-asone/i18n.js").useMessages(require("../thunderbird-asone/_locales/pl/messages.json"));
 const {
   cleanSubject,
   imageFilename,

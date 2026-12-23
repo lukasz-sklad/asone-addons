@@ -1,4 +1,15 @@
-// Adres domyślny i sprawdzenie, czy wskazuje ten komputer – z bridge_client.js.
+// Adres domyślny i sprawdzenie, czy wskazuje ten komputer – z bridge_client.js, teksty – z i18n.js.
+const { t } = AsOneI18n;
+AsOneI18n.localizePage(document);
+
+// Strona AsOne: Thunderbird otwiera ją w przeglądarce systemu, Chrome i Firefox – w nowej karcie (target="_blank").
+document.getElementById("asone-site").addEventListener("click", (event) => {
+  if (globalThis.messenger?.windows?.openDefaultBrowser) {
+    event.preventDefault();
+    messenger.windows.openDefaultBrowser(event.currentTarget.href);
+  }
+});
+
 // AsOne czeka na decyzję w oknie do 2 minut – dodatek czeka chwilę dłużej.
 const PAIR_TIMEOUT_MS = 130_000;
 
@@ -87,7 +98,7 @@ async function save() {
   const token = tokenInput.value.trim();
   await chrome.storage.local.set({ bridgeUrl, token });
   urlInput.value = bridgeUrl;
-  setStatus("Zapisano ustawienia.", true);
+  setStatus(t("settings_saved"), true);
   return { bridgeUrl, token };
 }
 
@@ -118,7 +129,7 @@ async function pair() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         browser: AsOnePairing.browserName(navigator),
-        addon: manifest.name,
+        addon: AsOneI18n.manifestText(manifest.name),
         version: manifest.version,
       }),
       // Jak w `callBridge`: AsOne nie przekierowuje, a token z odpowiedzi ma przyjść z tego komputera.
@@ -162,10 +173,10 @@ async function pair() {
 
 // Błąd zapisu ustawień (np. tokenu po zgodzie w AsOne) – komunikat zamiast „Czekam na zgodę…” bez końca.
 pairBtn.addEventListener("click", () => {
-  pair().catch((err) => setStatus(`Nie udało się zapisać ustawień dodatku: ${err.message}`, false));
+  pair().catch((err) => setStatus(t("settings_save_failed", err.message), false));
 });
 saveBtn.addEventListener("click", () => {
-  save().catch((err) => setStatus(`Nie udało się zapisać ustawień dodatku: ${err.message}`, false));
+  save().catch((err) => setStatus(t("settings_save_failed", err.message), false));
 });
 
 async function testConnection() {
@@ -177,24 +188,24 @@ async function testConnection() {
     return;
   }
   const { bridgeUrl, token } = settings;
-  setStatus("Sprawdzam połączenie…");
+  setStatus(t("checking_connection"));
   const res = await chrome.runtime.sendMessage({
     type: "testBridge",
     bridgeUrl,
     token,
   });
   if (res?.ok && res.receiver === "asone") {
-    setStatus(`Połączenie działa – AsOne ${res.version || ""}.`.replace(" .", "."), true);
+    setStatus(res.version ? t("connection_works_version", res.version) : t("connection_works"), true);
   } else if (res?.ok) {
-    setStatus("Połączenie działa.", true);
+    setStatus(t("connection_works"), true);
   } else {
-    setStatus(res?.error || "Błąd połączenia.", false);
+    setStatus(res?.error || t("connection_error"), false);
   }
 }
 
 // Błąd zapisu ustawień albo brak odpowiedzi tła – komunikat zamiast „Sprawdzam połączenie…” bez końca.
 testBtn.addEventListener("click", () => {
-  testConnection().catch((err) => setStatus(`Błąd połączenia: ${err.message}`, false));
+  testConnection().catch((err) => setStatus(t("connection_error_detail", err.message), false));
 });
 
-load().catch((err) => setStatus(`Nie udało się wczytać ustawień dodatku: ${err.message}`, false));
+load().catch((err) => setStatus(t("settings_load_failed", err.message), false));

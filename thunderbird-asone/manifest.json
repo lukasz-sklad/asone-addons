@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "AsOne — Zdjęcia z poczty",
-  "description": "Otwiera zdjęcia z załączników wiadomości bezpośrednio w programie AsOne.",
-  "version": "0.1.0",
+  "name": "__MSG_ext_name_mail__",
+  "description": "__MSG_ext_description_mail__",
+  "version": "0.1.1",
+  "default_locale": "en",
   "homepage_url": "https://asone.lmk.one/",
   "permissions": [
     "messagesRead",
@@ -11,13 +12,14 @@
   ],
   "background": {
     "scripts": [
+      "i18n.js",
       "bridge_client.js",
       "attachments.js",
       "background.js"
     ]
   },
   "message_display_action": {
-    "default_title": "Otwórz w AsOne",
+    "default_title": "__MSG_action_title__",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

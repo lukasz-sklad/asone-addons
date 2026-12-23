@@ -48,10 +48,10 @@ jobs:
           for f in chrome-asone/*.js thunderbird-asone/*.js tests/*.js tests/okienko/*.js; do
             node --check "$f"
           done
-      - name: Testy wariantów obrazów, parserów wymiarów, kluczy galerii, parowania i załączników (Node)
+      - name: Testy wariantów obrazów, parserów wymiarów, kluczy galerii, parowania, załączników i tekstów (Node)
         run: |
           node --test tests/test_image_variants.js tests/test_gallery.js tests/test_pairing.js tests/test_permissions.js \
-            tests/test_attachments.js tests/test_bridge_client.js tests/test_sent.js
+            tests/test_attachments.js tests/test_bridge_client.js tests/test_sent.js tests/test_i18n.js
       - name: Wykrywanie galerii produktu na stronach testowych (Chromium)
         run: |
           python3 -m pip install --quiet playwright==1.66.0

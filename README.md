@@ -5,7 +5,8 @@
 Dodatek do Chrome, Brave i Firefoksa, którym zaznaczasz na stronie zdjęcia produktu i jego nazwę, a potem jednym kliknięciem
 wysyłasz je do programu [AsOne](https://github.com/LucasTerg/AsOne). Zdjęcia trafiają do otwartego okna AsOne,
 gotowe do dalszej pracy. Osobny dodatek do Thunderbirda wysyła do AsOne zdjęcia z załączników wiadomości
-([niżej](#thunderbird)).
+([niżej](#thunderbird)). Od wersji 0.1.1 dodatki mówią po polsku albo po angielsku – jak przeglądarka
+lub Thunderbird.
 
 ## Instalacja
 

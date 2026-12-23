@@ -77,10 +77,13 @@ def _assert_no_symlinks(src: pathlib.Path, candidates: list[pathlib.Path]) -> No
 EXPECTED_FILES: dict[str, frozenset[str]] = {
     "chrome-asone": frozenset({
         "manifest.json",
+        "_locales/en/messages.json",
+        "_locales/pl/messages.json",
         "background.js",
         "bridge_client.js",
         "content.js",
         "gallery.js",
+        "i18n.js",
         "image_variants.js",
         "options.html",
         "options.js",
@@ -97,9 +100,12 @@ EXPECTED_FILES: dict[str, frozenset[str]] = {
     }),
     "thunderbird-asone": frozenset({
         "manifest.json",
+        "_locales/en/messages.json",
+        "_locales/pl/messages.json",
         "attachments.js",
         "background.js",
         "bridge_client.js",
+        "i18n.js",
         "options.html",
         "options.js",
         "pairing.js",
@@ -432,6 +438,9 @@ def validate_out_dir(repo: pathlib.Path, out_dir: pathlib.Path) -> None:
 
 
 SHARED_FILES = (
+    "i18n.js",
+    "_locales/en/messages.json",
+    "_locales/pl/messages.json",
     "bridge_client.js",
     "pairing.js",
     "options.html",

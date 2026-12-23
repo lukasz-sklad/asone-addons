@@ -170,6 +170,8 @@ class FirefoxTest(unittest.TestCase):
         options.binary_location = program("FIREFOX", "firefox-esr", "firefox")
         options.add_argument("-headless")
         options.set_preference("extensions.webextensions.uuids", json.dumps({ADDON_ID: UUID}))
+        # Teksty dodatku po angielsku (domyślny język dodatku), także w Firefoksie z polskim interfejsem.
+        options.set_preference("intl.locale.requested", "en-US")
         geckodriver = program("GECKODRIVER", "geckodriver")
         service = Service(executable_path=geckodriver, service_args=system_access(options, geckodriver))
         cls.driver = webdriver.Firefox(options=options, service=service)
@@ -272,18 +274,18 @@ for (const [id, url] of [["dana", "https://juz-dozwolona.test/a.jpg"], ["nowa", 
             self.driver.find_element(By.ID, "pair").click()
             status = self.driver.find_element(By.ID, "status")
             # W czasie czekania: identyfikator, który okno AsOne pokazuje przy pytaniu (UUID z `Origin`).
-            WebDriverWait(self.driver, 10).until(lambda d: f"identyfikator {UUID}" in status.text)
+            WebDriverWait(self.driver, 10).until(lambda d: f"identifier {UUID}" in status.text)
         finally:
             gate.set()
             Receiver.pair_gate = None
-        WebDriverWait(self.driver, 10).until(lambda d: "Połączono" in status.text)
+        WebDriverWait(self.driver, 10).until(lambda d: "Connected" in status.text)
         pair = next(e for e in Receiver.log if e["method"] == "POST" and e["path"] == "/pair")
         self.assertEqual(pair["origin"], EXT_ORIGIN)
         self.assertEqual(pair["body"]["browser"], "Firefox")
         self.assertEqual(self.ext("return (await chrome.storage.local.get({ token: '' })).token;"), TOKEN)
 
         self.driver.find_element(By.ID, "test").click()
-        WebDriverWait(self.driver, 10).until(lambda d: "Połączenie działa" in status.text)
+        WebDriverWait(self.driver, 10).until(lambda d: "Connection works" in status.text)
         health = next(e for e in Receiver.log if e["method"] == "GET" and e["path"] == "/health")
         # GET ma `Origin` tylko bez uprawnienia do adresu odbiornika (jak w Chrome) – AsOne przyjmuje oba.
         self.assertIn(health["origin"], (None, EXT_ORIGIN))
@@ -294,8 +296,8 @@ for (const [id, url] of [["dana", "https://juz-dozwolona.test/a.jpg"], ["nowa", 
         widać po otwarciu Opcji i wysyłka z tła tam nie idzie."""
         remote = "http://192.168.1.20:47321"
         error = (
-            "Adres AsOne musi wskazywać ten komputer: http://127.0.0.1:<port> albo http://localhost:<port> "
-            f"(jest: {remote}). Popraw go w Opcjach, w części „Zaawansowane”."
+            "The AsOne address must point to this computer: http://127.0.0.1:<port> or http://localhost:<port> "
+            f"(it is: {remote}). Correct it in the options, under “Advanced”."
         )
         stored = "return (await chrome.storage.local.get({ bridgeUrl: '', token: '' }));"
         self.ext("await chrome.storage.local.set({ token: args[0] });", TOKEN)

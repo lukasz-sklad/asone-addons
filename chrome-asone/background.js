@@ -1,8 +1,9 @@
-// Chrome: service worker, bridge_client.js, image_variants.js, permissions.js i sent.js przez importScripts. Firefox:
-// zwykłe skrypty tła – wszystkie ładuje manifest (`background.scripts`) przed tym plikiem.
+// Chrome: service worker, i18n.js, bridge_client.js, image_variants.js, permissions.js i sent.js przez importScripts.
+// Firefox: zwykłe skrypty tła – wszystkie ładuje manifest (`background.scripts`) przed tym plikiem.
 if (typeof importScripts === "function") {
-  importScripts("bridge_client.js", "image_variants.js", "permissions.js", "sent.js");
+  importScripts("i18n.js", "bridge_client.js", "image_variants.js", "permissions.js", "sent.js");
 }
+const { t } = AsOneI18n;
 
 const MENU_NAME = "asone-send-name";
 const MENU_IMAGE = "asone-send-image";
@@ -35,12 +36,12 @@ function ensureMenus() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU_NAME,
-      title: 'Wyślij do AsOne: "%s"',
+      title: t("menu_send_name"),
       contexts: ["selection"],
     });
     chrome.contextMenus.create({
       id: MENU_IMAGE,
-      title: "Otwórz obraz w AsOne",
+      title: t("menu_open_image"),
       contexts: ["image"],
     });
   });
@@ -176,7 +177,7 @@ function flashBadge(text, color, title) {
   }
   badgeTimer = setTimeout(() => {
     chrome.action.setBadgeText({ text: "" });
-    chrome.action.setTitle({ title: "Otwórz w AsOne" });
+    chrome.action.setTitle({ title: t("action_title") });
     badgeTimer = null;
   }, 2600);
 }
@@ -399,7 +400,7 @@ async function downloadBestImageVariant(tabId, imageUrl, extraVariants, index) {
   const validCandidates = await fetchCandidatesViaTabOrWorker(tabId, candidateUrls);
   const winner = helper ? helper.pickBestCandidate(validCandidates) : validCandidates[0];
   if (!winner) {
-    throw new Error(`Nie udało się pobrać obrazu: ${imageUrl}`);
+    throw new Error(t("image_download_failed", imageUrl));
   }
 
   return {
@@ -442,7 +443,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       // Zapamiętujemy dopiero nazwę przyjętą przez mostek – odrzucona nie trafi do kolejnego obrazu.
       await setRememberedTabName(tabId, cleanName, tab?.url, opSeq);
       // Mostek potwierdza przekazanie nazwy do AsOne, nie jej ustawienie w edytorze.
-      flashBadge("OK", "#1f8f4c", `AsOne: wysłano nazwę „${cleanName}”`);
+      flashBadge("OK", "#1f8f4c", t("badge_name_sent", cleanName));
     } else {
       flashBadge("!", "#c62828", `AsOne: ${res.error}`);
       if (res.missingToken) {
@@ -465,7 +466,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       if (res.ok) {
         await rememberSentUrls(tabId, tab?.url, [info.srcUrl]);
         const dimsInfo = img.width && img.height ? ` (${img.width}×${img.height})` : "";
-        flashBadge("OK", "#1f8f4c", `AsOne: wysłano obraz${dimsInfo}`);
+        flashBadge("OK", "#1f8f4c", t("badge_image_sent", dimsInfo));
       } else {
         flashBadge("!", "#c62828", `AsOne: ${res.error}`);
         if (res.missingToken) {
@@ -533,7 +534,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }));
 
       if (images.length + rawItems.length > MAX_IMAGES) {
-        throw new Error(`Można wysłać maksymalnie ${MAX_IMAGES} obrazów naraz.`);
+        throw new Error(t("max_send", MAX_IMAGES));
       }
 
       // Zdjęcie, którego nie da się pobrać (żaden kandydat nie jest obrazem), nie zatrzymuje pozostałych –
@@ -546,8 +547,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (rawItems.length > 0 && failedCount === rawItems.length && images.length === 0) {
         throw new Error(
           rawItems.length === 1
-            ? `Nie udało się pobrać obrazu: ${rawItems[0].url}`
-            : `Nie udało się pobrać żadnego z wybranych obrazów (${rawItems.length}).`
+            ? t("image_download_failed", rawItems[0].url)
+            : t("none_downloaded", rawItems.length)
         );
       }
 
@@ -590,7 +591,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           message.tabUrl,
           rawItems.map((item) => item.url).filter((url) => !failed.has(url))
         );
-        flashBadge("OK", "#1f8f4c", cleanName ? `AsOne: wysłano „${cleanName}”` : "AsOne: wysłano");
+        flashBadge("OK", "#1f8f4c", cleanName ? t("badge_sent_named", cleanName) : t("badge_sent"));
       } else {
         flashBadge("!", "#c62828", `AsOne: ${res.error}`);
       }

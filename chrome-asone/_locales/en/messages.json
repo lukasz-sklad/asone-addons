@@ -1,0 +1,359 @@
+{
+  "locale": {
+    "message": "en"
+  },
+  "ext_name_browser": {
+    "message": "AsOne — Open in AsOne"
+  },
+  "ext_description_browser": {
+    "message": "Opens the selected photos from a web page directly in AsOne."
+  },
+  "ext_name_mail": {
+    "message": "AsOne — Photos from mail"
+  },
+  "ext_description_mail": {
+    "message": "Opens photos from message attachments directly in AsOne."
+  },
+  "action_title": {
+    "message": "Open in AsOne"
+  },
+  "options_page_title": {
+    "message": "AsOne — Connection"
+  },
+  "options_heading": {
+    "message": "Connection to AsOne"
+  },
+  "about_asone": {
+    "message": "This add-on sends photos to AsOne on this computer – a free, open-source editor for product photos. Download it from {1}."
+  },
+  "asone_website": {
+    "message": "AsOne website – download the program"
+  },
+  "options_hint": {
+    "message": "In AsOne, turn on {1}, then click {2} and allow it in the AsOne window."
+  },
+  "receiver_setting": {
+    "message": "Preferences › Browser add-ons › “Receive photos from the browser”"
+  },
+  "pair_button": {
+    "message": "Connect to AsOne"
+  },
+  "test_button": {
+    "message": "Test connection"
+  },
+  "advanced_summary": {
+    "message": "Advanced: address and token manually"
+  },
+  "advanced_hint": {
+    "message": "For AsOne 0.1.37: copy the token from {1}."
+  },
+  "browser_addons_setting": {
+    "message": "Preferences › Browser add-ons"
+  },
+  "address_label": {
+    "message": "Address"
+  },
+  "token_label": {
+    "message": "Token (X-AsOne-Token)"
+  },
+  "token_placeholder": {
+    "message": "Paste the token from AsOne 0.1.37"
+  },
+  "save_button": {
+    "message": "Save"
+  },
+  "settings_saved": {
+    "message": "Settings saved."
+  },
+  "settings_load_failed": {
+    "message": "Could not load the add-on settings: $1"
+  },
+  "settings_save_failed": {
+    "message": "Could not save the add-on settings: $1"
+  },
+  "checking_connection": {
+    "message": "Checking the connection…"
+  },
+  "connection_works": {
+    "message": "Connection works."
+  },
+  "connection_works_version": {
+    "message": "Connection works – AsOne $1."
+  },
+  "connection_error": {
+    "message": "Connection error."
+  },
+  "connection_error_detail": {
+    "message": "Connection error: $1"
+  },
+  "receiver_hint": {
+    "message": "Turn it on in AsOne: Preferences › Browser add-ons › “Receive photos from the browser”."
+  },
+  "pause_over": {
+    "message": "You can try again now – click “Connect to AsOne”."
+  },
+  "waiting_for_approval": {
+    "message": "Waiting for approval in the AsOne window…"
+  },
+  "waiting_for_approval_id": {
+    "message": "Waiting for approval in the AsOne window… Allow it if the window shows the identifier $1."
+  },
+  "pause_rejected": {
+    "message": "The connection was rejected in the AsOne window. Try again in $1 s."
+  },
+  "pause_cooldown": {
+    "message": "The connection was rejected a moment ago. Try again in $1 s."
+  },
+  "paired": {
+    "message": "Connected to AsOne. You can send photos now."
+  },
+  "paired_version": {
+    "message": "Connected to AsOne $1. You can send photos now."
+  },
+  "asone_not_responding": {
+    "message": "AsOne is not responding."
+  },
+  "receiver_stopped": {
+    "message": "Receiving photos is turned off in AsOne."
+  },
+  "pair_busy": {
+    "message": "AsOne is already asking about another connection – answer in the AsOne window first."
+  },
+  "pair_timeout": {
+    "message": "No answer in the AsOne window – click “Connect to AsOne” again."
+  },
+  "pair_manual": {
+    "message": "This AsOne (0.1.37) does not support “Connect to AsOne” yet. Copy the token from AsOne (Preferences › Browser add-ons), paste it below and click “Save”."
+  },
+  "http_error": {
+    "message": "HTTP error $1"
+  },
+  "bridge_url_not_local": {
+    "message": "The AsOne address must point to this computer: http://127.0.0.1:<port> or http://localhost:<port> (it is: $1). Correct it in the options, under “Advanced”."
+  },
+  "not_paired": {
+    "message": "The add-on is not connected to AsOne – click “Connect to AsOne” in its options."
+  },
+  "asone_timeout": {
+    "message": "AsOne did not respond within $1 s ($2)."
+  },
+  "no_connection": {
+    "message": "Cannot connect to AsOne ($1). Turn it on in AsOne: Preferences › Browser add-ons › “Receive photos from the browser”. $2"
+  },
+  "unexpected_response": {
+    "message": "Unexpected response from AsOne."
+  },
+  "select_all": {
+    "message": "All"
+  },
+  "select_none": {
+    "message": "None"
+  },
+  "already_sent": {
+    "message": "Already sent to AsOne"
+  },
+  "photos_one": {
+    "message": "$1 photo"
+  },
+  "photos_few": {
+    "message": "$1 photos"
+  },
+  "photos_many": {
+    "message": "$1 photos"
+  },
+  "photos_other": {
+    "message": "$1 photos"
+  },
+  "sent_to_asone": {
+    "message": "Sent to AsOne: $1"
+  },
+  "mail_name_label": {
+    "message": "Product name (from the message subject)"
+  },
+  "send_button": {
+    "message": "Send to AsOne"
+  },
+  "send_button_count": {
+    "message": "Send to AsOne ($1)"
+  },
+  "mail_resize_hint": {
+    "message": "Drag to resize the window (double-click – full height, double-click again – back)"
+  },
+  "inline_photo": {
+    "message": "photo from the message body"
+  },
+  "inline_photo_caption": {
+    "message": "in the body"
+  },
+  "select_one_message": {
+    "message": "Select a single message."
+  },
+  "open_message_with_photos": {
+    "message": "Open a message with photos."
+  },
+  "loading_attachments": {
+    "message": "Loading attachments…"
+  },
+  "no_photos_in_message": {
+    "message": "This message has no photos that AsOne can open."
+  },
+  "photos_in_message": {
+    "message": "Photos in the message: $1."
+  },
+  "sending_in_background": {
+    "message": "Photos from this message are being sent to AsOne…"
+  },
+  "photos_in_message_sent_before": {
+    "message": "Photos in the message: $1. Already sent to AsOne: $2 (deselected)."
+  },
+  "sending": {
+    "message": "Sending to AsOne…"
+  },
+  "already_in_asone": {
+    "message": "Already in AsOne: $1."
+  },
+  "skipped_count": {
+    "message": "Skipped: $1."
+  },
+  "delivered_before_error": {
+    "message": "Already delivered: $1 (deselected)."
+  },
+  "send_error": {
+    "message": "Error sending to AsOne."
+  },
+  "popup_size_failed": {
+    "message": "Could not remember the window size."
+  },
+  "message_load_failed": {
+    "message": "Could not load the message: $1"
+  },
+  "still_sending": {
+    "message": "Photos from this message are still being sent – wait until it finishes."
+  },
+  "no_photos_in_selection": {
+    "message": "None of the selected attachments is a photo that AsOne can open."
+  },
+  "mail_badge_sent": {
+    "message": "AsOne: sent $1"
+  },
+  "mail_badge_sent_named": {
+    "message": "AsOne: sent $1 – “$2”"
+  },
+  "badge_no_photos": {
+    "message": "AsOne: none of the selected attachments is a photo"
+  },
+  "badge_unknown_message": {
+    "message": "AsOne: cannot tell which message the attachments come from"
+  },
+  "options_button": {
+    "message": "⚙ Options"
+  },
+  "browser_name_label": {
+    "message": "Product name (letter case is kept)"
+  },
+  "name_placeholder": {
+    "message": "Name BRAND Model"
+  },
+  "clear_name": {
+    "message": "Clear"
+  },
+  "open_selected": {
+    "message": "Open selected ($1) in AsOne"
+  },
+  "send_name_only": {
+    "message": "Send the name only"
+  },
+  "show_small": {
+    "message": "Show small (< 150 px)"
+  },
+  "browser_resize_hint": {
+    "message": "Drag to enlarge the window (double-click – default size)"
+  },
+  "no_large_images": {
+    "message": "No large images. Tick “Show small (< 150 px)”."
+  },
+  "no_images_found": {
+    "message": "No images found on this tab."
+  },
+  "product_photos": {
+    "message": "Product photos ($1)"
+  },
+  "other_images": {
+    "message": "Other images on the page ($1)"
+  },
+  "max_selection": {
+    "message": "You can select at most $1 images at once."
+  },
+  "no_active_tab": {
+    "message": "No active tab."
+  },
+  "sent_before_page": {
+    "message": "✓ Already sent to AsOne from this page: $1 (deselected)."
+  },
+  "scan_failed": {
+    "message": "Cannot scan this page: $1"
+  },
+  "first_selected": {
+    "message": "Selected the first $1 images (the limit for one send)."
+  },
+  "enter_name_first": {
+    "message": "Enter the product name first."
+  },
+  "sending_name": {
+    "message": "Sending the name to AsOne…"
+  },
+  "name_sent": {
+    "message": "Name sent: “$1”"
+  },
+  "asone_connection_error": {
+    "message": "Error connecting to AsOne."
+  },
+  "max_send": {
+    "message": "You can send at most $1 images at once."
+  },
+  "searching_and_sending": {
+    "message": "Looking for the largest versions and sending ($1) to AsOne…"
+  },
+  "larger_versions_chosen": {
+    "message": "larger versions chosen"
+  },
+  "download_failed_count": {
+    "message": "could not download: $1"
+  },
+  "still_selected": {
+    "message": "still selected"
+  },
+  "already_in_asone_count": {
+    "message": "already in AsOne: $1"
+  },
+  "send_failed": {
+    "message": "Could not send the images."
+  },
+  "popup_size_failed_retry": {
+    "message": "Could not remember the window size – try again."
+  },
+  "menu_send_name": {
+    "message": "Send to AsOne: \"%s\""
+  },
+  "menu_open_image": {
+    "message": "Open image in AsOne"
+  },
+  "image_download_failed": {
+    "message": "Could not download the image: $1"
+  },
+  "badge_name_sent": {
+    "message": "AsOne: name sent – “$1”"
+  },
+  "badge_image_sent": {
+    "message": "AsOne: image sent$1"
+  },
+  "none_downloaded": {
+    "message": "Could not download any of the selected images ($1)."
+  },
+  "badge_sent_named": {
+    "message": "AsOne: sent – “$1”"
+  },
+  "badge_sent": {
+    "message": "AsOne: sent"
+  }
+}

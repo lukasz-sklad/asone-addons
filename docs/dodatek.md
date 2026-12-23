@@ -123,6 +123,18 @@ w zwykłej nazwie pliku to często wymiar produktu, a adres bez przyrostka móg�
 - Token, który przestał działać (403, np. dodatek usunięty z listy w AsOne), otwiera Opcje, żeby połączyć
   dodatek ponownie.
 
+### Teksty i języki (`_locales/`, `i18n.js`)
+
+Wszystkie teksty obu dodatków są w `_locales/en/messages.json` (domyślne, `default_locale`) i
+`_locales/pl/messages.json`; przeglądarka albo Thunderbird wybiera język interfejsu, a dla innych języków –
+angielski. Pliki są wspólne dla obu dodatków (`tools/wspolne.sh`). W kodzie: `AsOneI18n.t("klucz", …)` z
+podstawieniami `$1`, `$2`…; `AsOneI18n.plural("photos", n)` – forma liczebnika (`photos_one`, `_few`, `_many`,
+`_other`, wybór przez `Intl.PluralRules`); na stronach HTML atrybuty `data-i18n` (treść, `{1}` – element w środku
+tekstu, np. pogrubiona nazwa przycisku), `data-i18n-title` i `data-i18n-placeholder`. Nazwa i opis w manifeście:
+`__MSG_klucz__`. `tests/test_i18n.js` sprawdza, że oba języki mają te same klucze i podstawienia, każdy klucz
+z kodu ma tekst i każdy tekst jest używany. Nazwy przycisków AsOne w tekstach angielskich – tak jak w angielskim
+AsOne (np. *Preferences › Browser add-ons*).
+
 ### Ikony (`icons/`)
 
 Logo AsOne z repozytorium programu (`apps/asone/assets/icon/asone.svg`): 48 i 128 px pełne, 16 i 32 px bez

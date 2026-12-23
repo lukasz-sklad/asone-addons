@@ -92,10 +92,12 @@ class PackageTests(unittest.TestCase):
 
             names1 = [p.name for p in paths1]
             names2 = [p.name for p in paths2]
+            version = json.loads((REPO / "chrome-asone" / "manifest.json").read_text(encoding="utf-8"))["version"]
+            tb_version = json.loads((REPO / "thunderbird-asone" / "manifest.json").read_text(encoding="utf-8"))["version"]
             expected = [
-                "asone-chromium-0.1.0.zip",
-                "asone-firefox-0.1.0.xpi",
-                "asone-thunderbird-0.1.0.xpi",
+                f"asone-chromium-{version}.zip",
+                f"asone-firefox-{version}.xpi",
+                f"asone-thunderbird-{tb_version}.xpi",
             ]
             self.assertEqual(names1, expected)
             self.assertEqual(names2, expected)

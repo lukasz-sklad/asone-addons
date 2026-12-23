@@ -40,6 +40,9 @@ from selenium.webdriver.support.ui import WebDriverWait  # noqa: E402
 
 ADDON = Path(__file__).resolve().parents[2] / "thunderbird-asone"
 MANIFEST = json.loads((ADDON / "manifest.json").read_text(encoding="utf-8"))
+# Nazwa dodatku w manifeście to `__MSG_…__`; przy parowaniu dodatek wysyła tekst (tu: angielski, język testu).
+EN_MESSAGES = json.loads((ADDON / "_locales" / "en" / "messages.json").read_text(encoding="utf-8"))
+ADDON_NAME = EN_MESSAGES[MANIFEST["name"].removeprefix("__MSG_").removesuffix("__")]["message"]
 ADDON_ID = MANIFEST["browser_specific_settings"]["gecko"]["id"]
 # Stały UUID dodatku w teście – w zwykłym Thunderbirdzie jest losowany przy instalacji.
 UUID = "22222222-3333-4444-8555-666666666666"
@@ -204,6 +207,8 @@ class ThunderbirdTest(unittest.TestCase):
         marionette = free_port()
         prefs = {
             "extensions.webextensions.uuids": json.dumps({ADDON_ID: UUID}),
+            # Teksty dodatku po angielsku (domyślny język dodatku), także w Thunderbirdzie z polskim interfejsem.
+            "intl.locale.requested": "en-US",
             # Strony dodatku w głównym procesie – kod testu sięga do nich z Thunderbirda.
             "extensions.webextensions.remote": False,
             "marionette.port": marionette,
@@ -291,15 +296,15 @@ if (info) tabmail.closeTab(info);
     def test_polacz_z_asone(self):
         self.ext("await chrome.storage.local.set({ token: '' }); document.getElementById('pair').click();")
         status = "return document.getElementById('status').textContent;"
-        WebDriverWait(self.driver, 10).until(lambda _: "Połączono" in self.ext(status))
+        WebDriverWait(self.driver, 10).until(lambda _: "Connected" in self.ext(status))
         pair = next(e for e in Receiver.log if e["method"] == "POST" and e["path"] == "/pair")
         self.assertEqual(pair["origin"], EXT_ORIGIN)
         self.assertEqual(pair["body"]["browser"], "Thunderbird")
-        self.assertEqual((pair["body"]["addon"], pair["body"]["version"]), (MANIFEST["name"], MANIFEST["version"]))
+        self.assertEqual((pair["body"]["addon"], pair["body"]["version"]), (ADDON_NAME, MANIFEST["version"]))
         self.assertEqual(self.ext("return (await chrome.storage.local.get({ token: '' })).token;"), TOKEN)
 
         self.ext("document.getElementById('test').click();")
-        WebDriverWait(self.driver, 10).until(lambda _: "Połączenie działa" in self.ext(status))
+        WebDriverWait(self.driver, 10).until(lambda _: "Connection works" in self.ext(status))
         health = next(e for e in Receiver.log if e["method"] == "GET" and e["path"] == "/health")
         self.assertEqual(health["token"], TOKEN)
 
@@ -375,13 +380,13 @@ return (await messenger.messageDisplay.open({ file, location: "tab", active: tru
         self.open_tab("popup.html", background=True)
         try:
             state = self.POPUP_STATE
-            WebDriverWait(self.driver, 10).until(lambda _: "Zdjęcia w wiadomości" in self.ext(state, page="popup.html")["status"])
+            WebDriverWait(self.driver, 10).until(lambda _: "Photos in the message" in self.ext(state, page="popup.html")["status"])
             self.assertEqual(self.ext(state, page="popup.html"), {
                 "name": "Kubek ceramiczny 300 ml",
                 "tiles": ["kubek-przod.png", "kubek-bok.jpg"],
                 "checked": 2,
-                "status": "Zdjęcia w wiadomości: 2.",
-                "send": "Wyślij do AsOne (2)",
+                "status": "Photos in the message: 2.",
+                "send": "Send to AsOne (2)",
             })
             self.ext(
                 """
@@ -392,8 +397,8 @@ document.getElementById("send").click();
 """,
                 page="popup.html",
             )
-            WebDriverWait(self.driver, 10).until(lambda _: "Wysłano" in self.ext(state, page="popup.html")["status"])
-            self.assertEqual(self.ext(state, page="popup.html")["status"], "Wysłano do AsOne: 1 zdjęcie.")
+            WebDriverWait(self.driver, 10).until(lambda _: "Sent" in self.ext(state, page="popup.html")["status"])
+            self.assertEqual(self.ext(state, page="popup.html")["status"], "Sent to AsOne: 1 photo.")
             # Ptaszek tylko przy zdjęciu, które doszło.
             marked = "return [...document.querySelectorAll('.tile.sent')].map((t) => t.title);"
             self.assertEqual(self.ext(marked, page="popup.html"), ["kubek-przod.png"])
@@ -402,9 +407,9 @@ document.getElementById("send").click();
             Receiver.duplicates = 1
             self.ext("document.getElementById('status').textContent = ''; document.getElementById('send').click();",
                      page="popup.html")
-            WebDriverWait(self.driver, 10).until(lambda _: "Wysłano" in self.ext(state, page="popup.html")["status"])
+            WebDriverWait(self.driver, 10).until(lambda _: "Sent" in self.ext(state, page="popup.html")["status"])
             self.assertEqual(self.ext(state, page="popup.html")["status"],
-                             "Wysłano do AsOne: 1 zdjęcie. Już były w AsOne: 1.")
+                             "Sent to AsOne: 1 photo. Already in AsOne: 1.")
             self.assertEqual(self.ext(marked, page="popup.html"), ["kubek-przod.png"])
         finally:
             self.close_tab("popup.html")
@@ -500,13 +505,13 @@ return { height: Math.round(body.height), sendVisible: send.bottom <= body.botto
 
         self.open_tab("popup.html", background=True)
         try:
-            WebDriverWait(self.driver, 20).until(lambda _: "Zdjęcia w wiadomości" in self.ext(state, page="popup.html")["status"])
+            WebDriverWait(self.driver, 20).until(lambda _: "Photos in the message" in self.ext(state, page="popup.html")["status"])
             self.ext("document.getElementById('send').click();", page="popup.html")
             WebDriverWait(self.driver, 20).until(lambda _: "Brak miejsca" in self.ext(state, page="popup.html")["status"])
             Receiver.duplicates = 0
             result = self.ext(state, page="popup.html")
-            self.assertEqual(result["status"], "Brak miejsca na dysku Doszło już: 100 zdjęć (odznaczone). Już były w AsOne: 2.")
-            self.assertEqual((result["checked"], result["send"]), (1, "Wyślij do AsOne (1)"))
+            self.assertEqual(result["status"], "Brak miejsca na dysku Already delivered: 100 photos (deselected). Already in AsOne: 2.")
+            self.assertEqual((result["checked"], result["send"]), (1, "Send to AsOne (1)"))
             self.assertEqual(result["tiles"][-1], "kubek-100.png")
             self.assertEqual(self.ext("return document.querySelector('.tile:last-child input').checked;", page="popup.html"), True)
 
@@ -526,7 +531,7 @@ if (!first()) {
     }).observe(images, { childList: true });
   });
 }
-if (document.getElementById("status").textContent !== "Wczytuję załączniki…") {
+if (document.getElementById("status").textContent !== "Loading attachments…") {
   return "za późno";
 }
 // Odznaczenie i ponowne zaznaczenie: przycisk sprawdzony przy co najmniej jednym zaznaczonym zdjęciu (bez
@@ -550,7 +555,7 @@ return document.getElementById("send").disabled;
                 if while_loading != "za późno":
                     break
             self.assertIs(while_loading, True)
-            expected = "Zdjęcia w wiadomości: 101. Już wysłane do AsOne: 100 zdjęć (odznaczone)."
+            expected = "Photos in the message: 101. Already sent to AsOne: 100 photos (deselected)."
             WebDriverWait(self.driver, 20).until(lambda _: self.ext(state, page="popup.html")["status"] == expected)
             result = self.ext(state, page="popup.html")
             self.assertEqual(result["checked"], 1)
@@ -562,8 +567,8 @@ return document.getElementById("send").disabled;
             # Ponowienie wysyła tylko brakujące; potem odznaczone są wszystkie – doszły.
             Receiver.open_limit = None
             self.ext("document.getElementById('send').click();", page="popup.html")
-            WebDriverWait(self.driver, 20).until(lambda _: self.ext(state, page="popup.html")["status"] == "Wysłano do AsOne: 1 zdjęcie.")
-            self.assertEqual(reopen("Zdjęcia w wiadomości: 101. Już wysłane do AsOne: 101 zdjęć (odznaczone).")["checked"], 0)
+            WebDriverWait(self.driver, 20).until(lambda _: self.ext(state, page="popup.html")["status"] == "Sent to AsOne: 1 photo.")
+            self.assertEqual(reopen("Photos in the message: 101. Already sent to AsOne: 101 photos (deselected).")["checked"], 0)
         finally:
             self.close_tab("popup.html")
             self.ext("await messenger.storage.session.clear(); await messenger.tabs.remove(args[0]);", tab)
@@ -580,12 +585,12 @@ return document.getElementById("send").disabled;
         state = self.POPUP_STATE
         self.open_tab("popup.html", background=True)
         try:
-            WebDriverWait(self.driver, 20).until(lambda _: self.ext(state, page="popup.html")["status"] == "Zdjęcia w wiadomości: 3.")
+            WebDriverWait(self.driver, 20).until(lambda _: self.ext(state, page="popup.html")["status"] == "Photos in the message: 3.")
             self.ext("document.getElementById('send').click();", page="popup.html")
             self.close_tab("popup.html")
             self.open_tab("popup.html", background=True)
             WebDriverWait(self.driver, 10).until(
-                lambda _: self.ext(state, page="popup.html")["status"] == "Trwa wysyłka zdjęć z tej wiadomości do AsOne…"
+                lambda _: self.ext(state, page="popup.html")["status"] == "Photos from this message are being sent to AsOne…"
             )
             self.assertEqual(self.ext("return document.getElementById('send').disabled;", page="popup.html"), True)
             parallel = self.ext(
@@ -598,14 +603,14 @@ return { ok, message: error };
 """,
                 tab,
             )
-            self.assertEqual(parallel, {"ok": False, "message": "Zdjęcia z tej wiadomości jeszcze się wysyłają – poczekaj na koniec."})
+            self.assertEqual(parallel, {"ok": False, "message": "Photos from this message are still being sent – wait until it finishes."})
             gate.set()
             WebDriverWait(self.driver, 20).until(
                 lambda _: self.ext(state, page="popup.html")["status"]
-                == "Zdjęcia w wiadomości: 3. Już wysłane do AsOne: 3 zdjęcia (odznaczone)."
+                == "Photos in the message: 3. Already sent to AsOne: 3 photos (deselected)."
             )
             result = self.ext(state, page="popup.html")
-            self.assertEqual((result["checked"], result["send"]), (0, "Wyślij do AsOne"))
+            self.assertEqual((result["checked"], result["send"]), (0, "Send to AsOne"))
         finally:
             gate.set()
             self.close_tab("popup.html")

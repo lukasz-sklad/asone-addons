@@ -1,6 +1,9 @@
 // Okienko przycisku przy wiadomości: zdjęcia z załączników otwartej wiadomości do zaznaczenia, nazwa produktu
 // z tematu i wysyłka przez tło (okienko zamyka się, gdy AsOne wysuwa się na wierzch – tło kończy wysyłkę).
 
+const { t } = AsOneI18n;
+AsOneI18n.localizePage(document);
+
 const nameInput = document.getElementById("product-name");
 const imagesEl = document.getElementById("images");
 const statusEl = document.getElementById("status");
@@ -25,7 +28,7 @@ function selected() {
 function updateSend() {
   const count = selected().length;
   sendBtn.disabled = count === 0 || sending || loading;
-  sendBtn.textContent = count > 0 ? `Wyślij do AsOne (${count})` : "Wyślij do AsOne";
+  sendBtn.textContent = count > 0 ? t("send_button_count", count) : t("send_button");
 }
 
 function sizeText(bytes) {
@@ -55,10 +58,10 @@ function addTile(attachment, file, format) {
   // Długa nazwa skrócona w środku (widać początek i rozszerzenie), pełna w podpowiedzi. Zdjęcie wklejone
   // w treść bez nazwy – krótki podpis zamiast skracanego opisu.
   const fileName = attachment.name || file.name;
-  const name = fileName || "zdjęcie z treści wiadomości";
+  const name = fileName || t("inline_photo");
   const caption = document.createElement("span");
   caption.className = "caption";
-  caption.textContent = fileName ? AsOneAttachments.shortName(fileName) : "z treści";
+  caption.textContent = fileName ? AsOneAttachments.shortName(fileName) : t("inline_photo_caption");
   caption.title = name;
   const size = document.createElement("span");
   size.className = "size";
@@ -78,8 +81,8 @@ function markSent(item) {
   const mark = document.createElement("span");
   mark.className = "sent-mark";
   mark.textContent = "✓";
-  mark.title = "Już wysłane do AsOne";
-  mark.setAttribute("aria-label", "Już wysłane do AsOne");
+  mark.title = t("already_sent");
+  mark.setAttribute("aria-label", t("already_sent"));
   item.tile.append(mark);
 }
 
@@ -88,13 +91,13 @@ async function load() {
   const list = tab ? await messenger.messageDisplay.getDisplayedMessages(tab.id) : null;
   const messages = (list && list.messages) || [];
   if (messages.length !== 1) {
-    setStatus(messages.length > 1 ? "Zaznacz jedną wiadomość." : "Otwórz wiadomość ze zdjęciami.", false);
+    setStatus(messages.length > 1 ? t("select_one_message") : t("open_message_with_photos"), false);
     return;
   }
   const message = messages[0];
   messageId = message.id;
   nameInput.value = AsOneAttachments.cleanSubject(message.subject);
-  setStatus("Wczytuję załączniki…");
+  setStatus(t("loading_attachments"));
   const attachments = (await messenger.messages.listAttachments(message.id)).filter(AsOneAttachments.isImageCandidate);
   for (const attachment of attachments) {
     // Załącznik, którego nie da się odczytać, jest pomijany – pozostałe zostają do wysłania.
@@ -112,9 +115,9 @@ async function load() {
     }
   }
   if (items.length === 0) {
-    setStatus("W tej wiadomości nie ma zdjęć, które AsOne otwiera.", false);
+    setStatus(t("no_photos_in_message"), false);
   } else {
-    setStatus(`Zdjęcia w wiadomości: ${items.length}.`);
+    setStatus(t("photos_in_message", items.length));
     // Najpierw koniec wysyłki w tle (jeśli trwa), potem odznaczenie tego, co doszło – w odwrotnej kolejności
     // zdjęcia z kończącej się właśnie wysyłki zostałyby zaznaczone.
     await waitForBackgroundSend();
@@ -139,12 +142,12 @@ async function waitForBackgroundSend() {
   let waited = false;
   while (await backgroundSending()) {
     waited = true;
-    setStatus("Trwa wysyłka zdjęć z tej wiadomości do AsOne…");
+    setStatus(t("sending_in_background"));
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   sending = false;
   if (waited) {
-    setStatus(`Zdjęcia w wiadomości: ${items.length}.`);
+    setStatus(t("photos_in_message", items.length));
   }
 }
 
@@ -168,9 +171,7 @@ async function uncheckSentBefore() {
     }
   }
   if (unchecked > 0) {
-    setStatus(
-      `Zdjęcia w wiadomości: ${items.length}. Już wysłane do AsOne: ${AsOneAttachments.photos(unchecked)} (odznaczone).`
-    );
+    setStatus(t("photos_in_message_sent_before", items.length, AsOneAttachments.photos(unchecked)));
   }
 }
 
@@ -181,7 +182,7 @@ sendBtn.addEventListener("click", async () => {
   }
   sending = true;
   updateSend();
-  setStatus("Wysyłam do AsOne…");
+  setStatus(t("sending"));
   let res;
   try {
     res = await messenger.runtime.sendMessage({ type: "sendAttachments", messageId, partNames, name: nameInput.value });
@@ -197,10 +198,10 @@ sendBtn.addEventListener("click", async () => {
     }
   }
   // AsOne nie zapisuje drugi raz zdjęcia, które już ma w folderze produktu – także przy częściowej wysyłce.
-  const duplicates = res && res.duplicates > 0 ? ` Już były w AsOne: ${res.duplicates}.` : "";
+  const duplicates = res && res.duplicates > 0 ? ` ${t("already_in_asone", res.duplicates)}` : "";
   if (res && res.ok) {
-    const skipped = res.skipped ? ` Pominięto: ${res.skipped}.` : "";
-    setStatus(`Wysłano do AsOne: ${AsOneAttachments.photos(res.sent)}.${duplicates}${skipped}`, true);
+    const skipped = res.skipped ? ` ${t("skipped_count", res.skipped)}` : "";
+    setStatus(`${t("sent_to_asone", AsOneAttachments.photos(res.sent))}.${duplicates}${skipped}`, true);
   } else {
     // Przy kilku zgłoszeniach część zdjęć mogła już dojść – odznaczone, żeby ponowienie nie wysłało ich drugi raz.
     for (const item of items) {
@@ -208,8 +209,8 @@ sendBtn.addEventListener("click", async () => {
         item.checkbox.checked = false;
       }
     }
-    const partial = sentParts.size > 0 ? ` Doszło już: ${AsOneAttachments.photos(sentParts.size)} (odznaczone).` : "";
-    setStatus(`${(res && res.error) || "Błąd wysyłki do AsOne."}${partial}${duplicates}`, false);
+    const partial = sentParts.size > 0 ? ` ${t("delivered_before_error", AsOneAttachments.photos(sentParts.size))}` : "";
+    setStatus(`${(res && res.error) || t("send_error")}${partial}${duplicates}`, false);
   }
   updateSend();
 });
@@ -226,6 +227,12 @@ document.getElementById("select-none").addEventListener("click", () => {
     item.checkbox.checked = false;
   }
   updateSend();
+});
+
+document.getElementById("asone-site").addEventListener("click", (event) => {
+  event.preventDefault();
+  messenger.windows.openDefaultBrowser(event.currentTarget.href);
+  window.close();
 });
 
 document.getElementById("open-options").addEventListener("click", () => {
@@ -314,7 +321,7 @@ function rememberPopupSize(size) {
   const saved = size ? messenger.storage.local.set({ [POPUP_SIZE_KEY]: size }) : messenger.storage.local.remove(POPUP_SIZE_KEY);
   saved.catch(() => {
     if (!statusEl.textContent) {
-      setStatus("Nie udało się zapamiętać rozmiaru okienka.", false);
+      setStatus(t("popup_size_failed"), false);
     }
   });
 }
@@ -399,7 +406,7 @@ window.addEventListener("unload", () => {
 });
 
 load()
-  .catch((err) => setStatus(`Nie udało się wczytać wiadomości: ${err.message}`, false))
+  .catch((err) => setStatus(t("message_load_failed", err.message), false))
   .finally(() => {
     loading = false;
     updateSend();

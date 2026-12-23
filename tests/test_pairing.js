@@ -2,6 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+// Teksty po polsku – testy sprawdzają polskie komunikaty (angielskie: tests/test_i18n.js).
+require("../chrome-asone/i18n.js").useMessages(require("../chrome-asone/_locales/pl/messages.json"));
 const { browserName, pairResult, pauseMessage, waitingMessage, PAUSE_OVER } = require("../chrome-asone/pairing.js");
 
 const brands = (...names) => ({ userAgentData: { brands: names.map((brand) => ({ brand, version: "131" })) } });
